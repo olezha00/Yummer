@@ -1,4 +1,4 @@
-import { DEFAULT_GOALS, genericFoods, mealLabel } from "./data/foods.js";
+import { DEFAULT_GOALS, genericFoods, mealLabel, searchFoods } from "./data/foods.js";
 import { I18N, setLang, tText } from "./i18n.js";
 import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
@@ -358,12 +358,12 @@ export function bindEvents() {
       if (f.barcode && !ui.sheet.id && S.foods.some(x => x.barcode === f.barcode)) { ui.sheet.food = f; ui.sheet.matches = findMatches(f, S.foods); return setStatus(tText("food.duplicateBarcode"), true); }
       const meal = ui.sheet.meal, id = ui.sheet.id, back = ui.sheet.backTo;
       try {
+        if (S.foodsQ && !searchFoods([f], S.foodsQ).length) S.foodsQ = ""; // so My foods still shows the saved food
         if (id) {
           await Data.updateFood(id, f);
           if (meal && back) { openSheet(amountSheet({ ...(S.foods.find(x => x.id === id) || f), id, source: "mine" }, meal, back)); toast(tText("food.saved")); return; }
           closeSheet(); toast(tText("food.saved")); return;
         }
-        S.foodsQ = ""; // so My foods shows the new food
         const newId = await Data.addFood({ ...f, source: "custom" });
         if (meal) openSheet(amountSheet({ ...f, id: newId, source: "mine" }, meal, back));
         else { closeSheet(); toast(tText("food.saved")); }

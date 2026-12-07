@@ -76,12 +76,12 @@ export function foodsBody() {
    Scrolls while a sheet locks the page, and the jump back when it closes, do not count. */
 let foodsHead = { shown: true, anchor: 0 }, headStart = 0, headHeight = 0, maxY = 0, afterLock = false;
 export function measureFoodsHead() {
-  const html = document.documentElement, top = document.querySelector("#app header.top");
-  if (top) html.style.setProperty("--top-h", top.offsetHeight + "px"); // the head sticks just below the top bar
-  const head = document.getElementById("fhead");
-  if (!head || html.classList.contains("sheet-open")) return;
+  const html = document.documentElement, head = document.getElementById("fhead"), top = document.querySelector("#app header.top");
+  if (!head || !top || html.classList.contains("sheet-open")) return;
+  html.style.setProperty("--top-h", top.offsetHeight + "px"); // the head sticks just below the top bar
   const prev = head.previousElementSibling, stick = parseFloat(getComputedStyle(head).top) || 0;
-  headStart = prev ? prev.getBoundingClientRect().bottom + window.scrollY - stick : 0; // scroll where the head starts to stick
+  headStart = prev ? prev.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(prev).marginBottom) || 0) + window.scrollY - stick : 0; // scroll where the head starts to stick
+  html.style.setProperty("--fhead-start", headStart + "px"); // keeps it in place while a sheet locks the page
   headHeight = head.offsetHeight;
   maxY = html.scrollHeight - window.innerHeight;
 }
@@ -90,8 +90,9 @@ export function watchFoodsHead() {
     const head = document.getElementById("fhead");
     if (document.documentElement.classList.contains("sheet-open")) { afterLock = true; return; }
     if (!head) return;
+    if (document.activeElement?.id === "fq") return; // typing: iOS scrolls to fit the keyboard, which must not hide the box
     const y = Math.max(0, Math.min(window.scrollY, maxY)); // ignore the rubber-band bounce at either end
-    if (afterLock) { afterLock = false; foodsHead = { shown: !head.classList.contains("away"), anchor: y }; return; } // the page put back where it was
+    if (afterLock) { afterLock = false; measureFoodsHead(); foodsHead = { shown: !head.classList.contains("away"), anchor: y }; return; } // the page put back where it was
     const was = !head.classList.contains("away"); // a redraw brings it back
     foodsHead = headState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, headStart, headHeight);
     if (!foodsHead.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
@@ -157,17 +158,19 @@ export function viewGoals() {
 }
 
 export function render() {
-  const app = $("#app");
+  const app = $("#app"), active = document.activeElement?.id;
+  // Typing in My foods search: redraw only the list, since a new input would close the iOS keyboard.
+  const fbody = active === "fq" && S.tab === "foods" && S.foods.length ? document.getElementById("fbody") : null;
+  if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); return; }
   const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" ? `<div class="datenav">
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
     <label class="cal" title="${t("day.pick")}">${CAL}<input id="datePick" type="date" value="${esc(S.date)}" aria-label="${t("day.pick")}"></label></div>` : ""}</header>`;
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
-  const active = document.activeElement?.id, caret = active === "fq" ? document.activeElement.selectionStart : null;
   app.innerHTML = head + body + `<div id="toast" class="toast${S.toastErr ? " err" : ""}" role="status">${toastHTML()}</div>`;
-  if (active && (S.tab === "settings" || active === "fq" || (active === "datePick" && !matchMedia("(pointer: coarse)").matches))) {
+  if (active && (S.tab === "settings" || (active === "datePick" && !matchMedia("(pointer: coarse)").matches))) {
     const el = document.getElementById(active);
-    if (el) { el.focus(); if (caret != null) try { el.setSelectionRange(caret, caret); } catch {} } // keep the caret where it was
+    if (el) el.focus();
   }
   measureFoodsHead();
   renderTabs();
