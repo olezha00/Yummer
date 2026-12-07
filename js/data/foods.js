@@ -142,19 +142,32 @@ export function stem(w) {
   for (const e of ENDINGS) if (w.length - e.length >= 3 && w.endsWith(e)) return w.slice(0, -e.length);
   return w;
 }
-/* A test for normalised text: every query word must start a word of the text, in any word form. A
-   Cyrillic stem of 5+ letters may also lose its last letter, for vowels that drop out ("огурцы" → "огур"
-   finds "огурец"). Words with digits or symbols ("3.2%") are found anywhere, as typed. */
+/* The form-free key of one word: the ending cut, then a final vowel left by a plural ending (tomatoes →
+   tomato → tomat, like tomato and Tomaten), and a vowel that drops out restored to one shape (огурец and
+   огурцы → огурц, ogórek and ogórki → ogork). */
+export function wordKey(w) {
+  let k = stem(w);
+  if (k.length >= 5) k = k.replace(/[aeiouy]$/, "");
+  return k.length >= 4 ? k.replace(/[eoео](\p{L})$/u, "$1") : k;
+}
+const keyCache = new Map(); // normalised food text → Set of its word keys
+function keysOf(text) {
+  let keys = keyCache.get(text);
+  if (!keys) {
+    if (keyCache.size > 5000) keyCache.clear();
+    keys = new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(wordKey));
+    keyCache.set(text, keys);
+  }
+  return keys;
+}
+/* A test for normalised text: every query word is found as typed anywhere in the text (as before, so
+   "brot" finds "Vollkornbrot"), or in another form of a word of the text ("помидоры" finds "помидор"). */
 export function makeMatcher(query) {
-  const tests = query.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "")).filter(Boolean).map(w => {
-    if (!/^\p{L}+$/u.test(w)) return text => text.includes(w);
-    const s = stem(w);
-    // Only after two consonants, as in "огурц-ы": "молок-а" keeps its "к", so it does not find "молодой".
-    const alts = s !== w && s.length >= 5 && /^\p{Script=Cyrillic}+$/u.test(s) && !/[аеиоуыэюя]/.test(s.slice(-2)) ? [s, s.slice(0, -1)] : [s];
-    // The word as typed may start a longer word ("вино" → "виноград"). A short stem (3 letters) must be the
-    // whole stem of a word, so "сало" ("сал") does not find "салат" but "сыры" finds "сыр".
-    return (_, words) => words.some(tw => tw.startsWith(w) || (s.length >= 4 ? alts.some(a => tw.startsWith(a)) : stem(tw) === s));
+  const tests = query.split(/\s+/).filter(Boolean).map(w => {
+    const bare = w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "");
+    const key = /^\p{L}+$/u.test(bare) ? wordKey(bare) : null;
+    return text => text.includes(w) || (bare && text.includes(bare)) || (key != null && keysOf(text).has(key));
   });
-  return text => { const words = text.split(/[^\p{L}\p{N}]+/u); return tests.every(f => f(text, words)); };
+  return text => tests.every(f => f(text));
 }
 export const matchesQuery = (text, query) => makeMatcher(query)(text);
