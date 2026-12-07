@@ -99,7 +99,8 @@ export function scheduleOffSearch() {
   if (s.offBusy && s.offBusyFor === q) return; // already searching this
   if (s.offBusy) { offSeq++; offCtl?.abort(); s.offBusy = false; } // the query changed: drop the old search
   if (s.offFor !== q) restoreOff(s);
-  if (!offAutoSearch(q, navigator.onLine) || (s.offFor === q && !s.offErr)) return;
+  // After an error only going back online retries by itself; otherwise Search again or Enter does.
+  if (!offAutoSearch(q, navigator.onLine) || (s.offFor === q && !(s.offErr && s.offErrCode === "offline"))) return;
   offTimer = setTimeout(() => runOffSearch(), Math.max(OFF_PAUSE, offLast + OFF_GAP - Date.now()));
 }
 /** Searches now: on Enter, Retry or "Search in Polish" (translate: the AI puts the query into Polish first). */
@@ -108,7 +109,9 @@ export async function runOffSearch(translate = false) {
   const sheet = ui.sheet;
   if (!sheet || sheet.step !== "search") return;
   const q = (sheet.q || "").trim(); if (!q) return;
-  if (sheet.offFor === q && !sheet.offErr && (!translate || sheet.offTranslated)) return; // already searched this
+  if (sheet.offFor !== q) restoreOff(sheet);
+  if (sheet.offFor === q && !sheet.offErr && (!translate || sheet.offTranslated)) { renderSheet(); return; } // already searched this
+  if (!translate && sheet.offBusy && sheet.offBusyFor === q) return; // this search is already running
   const seq = ++offSeq;
   offCtl?.abort(); const ctl = offCtl = new AbortController();
   offLast = Date.now();
@@ -121,7 +124,7 @@ export async function runOffSearch(translate = false) {
     Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: translate });
   } catch (e) {
     if (!current() || e?.code === "aborted" || q !== (sheet.q || "").trim()) return;
-    Object.assign(sheet, { offErr: offErrorText(e), offResults: null, offFor: q });
+    Object.assign(sheet, { offErr: offErrorText(e), offErrCode: e?.code || "", offResults: null, offFor: q });
   }
   sheet.offBusy = false; renderSheet();
 }
