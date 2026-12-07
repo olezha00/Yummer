@@ -79,10 +79,12 @@ export const legacySearchURL = q => "https://world.openfoodfacts.org/cgi/search.
 /* Translations of search queries to Polish, kept for this session so a repeated search costs no AI call. */
 const toPolish = new Map();
 function remember(q, pl) { if (toPolish.size >= 50) toPolish.delete(toPolish.keys().next().value); toPolish.set(q, pl); }
-async function polishQuery(q) {
+/** Whether a search for q could be translated to Polish by the AI (it costs an AI call). */
+export const canTranslate = q => !toPolish.has(q) && I18N.lang !== "pl" && /\p{L}/u.test(q) && !/[ąćęłńóśźż]/i.test(q) && AI.ready();
+async function polishQuery(q, translate) {
   const cached = toPolish.get(q);
   if (cached) return cached;
-  if (I18N.lang === "pl" || !/\p{L}/u.test(q) || /[ąćęłńóśźż]/i.test(q) || !AI.ready()) return q;
+  if (!translate || I18N.lang === "pl" || !/\p{L}/u.test(q) || /[ąćęłńóśźż]/i.test(q) || !AI.ready()) return q;
   try {
     const pl = await AI.text("Translate this food search query into Polish as it would appear on a product label in a Polish shop. Keep brand names unchanged. Reply with the Polish words only, nothing else: " + q);
     if (pl) { const out = pl.trim().replace(/^["«„“]|["»”]$/g, "").slice(0, 80); remember(q, out); return out; }
@@ -92,8 +94,10 @@ async function polishQuery(q) {
 /** Whether search should look in Open Food Facts by itself once typing pauses: 3+ characters with a letter,
  *  not a barcode (those go to the barcode lookup), and online. */
 export const offAutoSearch = (q, online) => online && q.length >= 3 && /\p{L}/u.test(q) && !/^\d{8,14}$/.test(q);
-export async function offSearchLive(q, signal) {
-  const query = await polishQuery(q);
+/** Searches Open Food Facts. With translate, a query in another language is first put into Polish by the AI
+ *  (one paid AI call, so only on the person's request); without it, only a translation made earlier is used. */
+export async function offSearchLive(q, signal, translate = false) {
+  const query = await polishQuery(q, translate);
   if (signal?.aborted) throw Object.assign(new Error("aborted"), { code: "aborted" });
   const texts = query !== q ? [query, q] : [q];
   const lang = I18N.lang;

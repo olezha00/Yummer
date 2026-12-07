@@ -1,6 +1,7 @@
 import { GENERIC_COUNT, genericFoods, isOwnFood, makeMatcher, mealLabel, meals, ownFoodIds } from "../data/foods.js";
 import { t } from "../i18n.js";
 import { AI } from "../services/ai.js";
+import { canTranslate } from "../services/off.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
 import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
@@ -277,8 +278,10 @@ export function offBlock(s, row) {
   let h = `<div style="margin-top:14px" class="stack">`;
   // Open Food Facts is searched by itself when typing pauses (actions.js scheduleOffSearch).
   if (s.offBusy) h += `<p class="small muted" style="margin:0">${t("off.searching")}</p>`;
-  if (s.offErr && s.offFor === q) h += `<div class="status err">${esc(s.offErr)}</div>`;
+  if (s.offErr && s.offFor === q && !s.offBusy) h += `<div class="status err">${esc(s.offErr)}</div><button class="btn block" data-act="offRetry">${t("off.retry")}</button>`;
   if (s.offResults && s.offFor === q) h += s.offResults.length ? `<p class="small muted" style="margin:0">Open Food Facts${s.offQuery && s.offQuery !== q ? t("off.resultsPolish", { q: s.offQuery }) : ""}</p><div class="results">${s.offResults.map(row).join("")}</div>` : `<p class="small muted" style="margin:0">${t("off.noResults")}</p>`;
+  // Translating the query to Polish costs an AI call, so it is offered, never done by itself.
+  if (s.offFor === q && !s.offBusy && s.offResults && !s.offTranslated && canTranslate(q)) h += `<button class="btn block" data-act="offPolish">${t("off.searchPolish")}</button>`;
   if (s.offFor === q && !s.offBusy && (s.offResults || s.offErr)) h += aiFallback(s);
   h += `<p class="small muted" style="margin:0">${offCredit()}</p></div>`;
   return h;
