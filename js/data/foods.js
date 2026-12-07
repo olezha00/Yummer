@@ -131,13 +131,14 @@ const ENDINGS = [
   "ои", "ою", "ые", "ие", "ая", "яя", "ое", "ее", "ую", "юю", "ых", "их", "ыи", "ии", "иа", "а", "я", "о", "е", "ы", "и", "у", "ю", "ь",
   // Polish
   "ami", "ach", "owie", "ow", "om", "ego", "emu", "ych", "ich", "ymi", "imi", "ie", "ia", "y", "i", "a", "e", "o", "u",
-  // English
-  "ies", "es", "s",
+  // English ("ies" becomes "y" in stem())
+  "es", "s",
   // German
   "en", "er", "n",
 ].sort((a, b) => b.length - a.length);
 export function stem(w) {
   if (!/^\p{L}+$/u.test(w)) return w; // numbers, codes and "3.2%" stay as typed
+  if (/^[a-z]{3,}ies$/.test(w)) return w.slice(0, -3) + "y"; // berries → berry
   for (const e of ENDINGS) if (w.length - e.length >= 3 && w.endsWith(e)) return w.slice(0, -e.length);
   return w;
 }
@@ -148,8 +149,11 @@ export function makeMatcher(query) {
   const tests = query.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "")).filter(Boolean).map(w => {
     if (!/^\p{L}+$/u.test(w)) return text => text.includes(w);
     const s = stem(w);
-    const alts = s !== w && s.length >= 5 && /^\p{Script=Cyrillic}+$/u.test(s) ? [s, s.slice(0, -1)] : [s];
-    return (_, words) => words.some(tw => alts.some(a => tw.startsWith(a)));
+    // Only after two consonants, as in "огурц-ы": "молок-а" keeps its "к", so it does not find "молодой".
+    const alts = s !== w && s.length >= 5 && /^\p{Script=Cyrillic}+$/u.test(s) && !/[аеиоуыэюя]/.test(s.slice(-2)) ? [s, s.slice(0, -1)] : [s];
+    // The word as typed may start a longer word ("вино" → "виноград"). A short stem (3 letters) must be the
+    // whole stem of a word, so "сало" ("сал") does not find "салат" but "сыры" finds "сыр".
+    return (_, words) => words.some(tw => tw.startsWith(w) || (s.length >= 4 ? alts.some(a => tw.startsWith(a)) : stem(tw) === s));
   });
   return text => { const words = text.split(/[^\p{L}\p{N}]+/u); return tests.every(f => f(text, words)); };
 }

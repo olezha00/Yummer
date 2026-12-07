@@ -22,6 +22,7 @@ test("stem cuts word endings in all four languages", () => {
   assert.equal(stem(norm("сыр")), "сыр");          // too short to cut
   assert.equal(stem(norm("jabłka")), "jablk");
   assert.equal(stem("tomatoes"), "tomato");
+  assert.equal(stem("berries"), "berry");
   assert.equal(stem("tomaten"), "tomat");
   assert.equal(stem("3.2%"), "3.2%");
 });
@@ -43,6 +44,8 @@ test("matchesQuery finds a food whatever form of the word is typed", () => {
   assert.equal(has("Свинина", "вино"), false);
   assert.equal(has("Виноград", "вино"), true);
   assert.equal(has("Салат", "сало"), false);
+  assert.equal(has("Сыр твёрдый", "сыры"), true);
+  assert.equal(has("Салат", "сал"), true);
   assert.equal(has("Weizenbrot", "wein"), false);
   assert.equal(has("Ricotta", "rice"), false);
   assert.equal(has("Молодой картофель", "молока"), false);
