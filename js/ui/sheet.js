@@ -3,7 +3,7 @@ import { I18N, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, headShown, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
+import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
@@ -140,15 +140,16 @@ function watchSearchHead(root) {
   const panel = root.querySelector(".sheet.tall .panel"), head = root.querySelector("#shead");
   if (!panel || !head) return;
   const start = head.offsetTop;
-  let last = panel.scrollTop, height = head.offsetHeight;
+  let state = { shown: true, anchor: panel.scrollTop }, height = head.offsetHeight;
   panel.addEventListener("scroll", () => {
-    const y = panel.scrollTop, a = document.activeElement, was = !head.classList.contains("away");
-    if (was) height = head.offsetHeight; // measured only while shown (a status line can make it taller)
-    // While the search box is in use it stays in view, so nobody types into a hidden field.
-    const shown = (head.contains(a) && keepsKeyboard(a)) || headShown(y, last, start, height, was);
-    last = y;
-    head.classList.toggle("away", !shown);
-    head.inert = !shown; // hidden controls are not reachable by keyboard or screen reader
+    // Clamp, so the rubber-band bounce at either end does not count as a scroll.
+    const y = Math.max(0, Math.min(panel.scrollTop, panel.scrollHeight - panel.clientHeight));
+    const was = !head.classList.contains("away"); // a status message may have brought it back
+    if (was) height = head.offsetHeight;          // a status line can make it taller
+    state = headState({ shown: was, anchor: was === state.shown ? state.anchor : y }, y, start, height);
+    if (!state.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
+    head.classList.toggle("away", !state.shown);
+    head.inert = !state.shown; // hidden controls are not reachable by keyboard or screen reader
   }, { passive: true });
 }
 

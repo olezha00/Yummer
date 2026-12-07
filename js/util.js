@@ -30,12 +30,11 @@ export const panelBlocks = (top, height, client, dy) => height <= client + 1 || 
 const TEXT_TYPES = /^(|text|search|email|number|tel|url|password)$/i;
 export const keepsKeyboard = el => !!el && !el.disabled && !el.readOnly &&
   (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && TEXT_TYPES.test(el.type || "")) || !!el.isContentEditable);
-/* Whether the sticky search header shows at scroll position y, given the previous position, where the
-   header starts, its height and whether it showed. Near the top it always shows; further down it hides
-   on a scroll down and shows on a scroll up (a few px of jitter change nothing). */
-export function headShown(y, last, start, height, was) {
-  if (y <= start + height) return true;
-  if (y > last + 4) return false;
-  if (y < last - 4) return true;
-  return was;
+/* The sticky search header's state after a scroll to y: { shown, anchor }. `anchor` is where the current
+   scroll direction began, so slow scrolls add up: the header hides after 8px down and comes back after 8px
+   up. Near the top (y within start + height) it always shows. */
+export function headState(prev, y, start, height) {
+  if (y <= start + height) return { shown: true, anchor: y };
+  if (prev.shown) return y > prev.anchor + 8 ? { shown: false, anchor: y } : { shown: true, anchor: Math.min(prev.anchor, y) };
+  return y < prev.anchor - 8 ? { shown: true, anchor: y } : { shown: false, anchor: Math.max(prev.anchor, y) };
 }
