@@ -1,4 +1,4 @@
-import { GENERIC_COUNT, genericFoods, isOwnFood, matchesQuery, mealLabel, meals, ownFoodIds } from "../data/foods.js";
+import { GENERIC_COUNT, genericFoods, isOwnFood, makeMatcher, mealLabel, meals, ownFoodIds } from "../data/foods.js";
 import { I18N, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
@@ -125,7 +125,8 @@ export function sheetSearchBody(s) {
   const mine = S.foods.map(f => ({ ...f, source: "mine", own: isOwnFood(f) }));
   let results;
   if (q) {
-    const hit = f => matchesQuery(f.search || norm(f.name + " " + (f.brand || "")), q);
+    const match = makeMatcher(q);
+    const hit = f => match(f.search || norm(f.name + " " + (f.brand || "")));
     const code = s.q.trim();
     results = [...mine.filter(f => hit(f) || (f.barcode && f.barcode === code)), ...genericFoods().filter(hit)].slice(0, 30);
   } else results = null;

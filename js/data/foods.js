@@ -141,11 +141,16 @@ export function stem(w) {
   for (const e of ENDINGS) if (w.length - e.length >= 3 && w.endsWith(e)) return w.slice(0, -e.length);
   return w;
 }
-/* True when every word of a normalised query is found in the normalised text, in any word form. A stem of
-   5+ letters may also lose its last letter, for vowels that drop out: "огурцы" → "огур" finds "огурец". */
-export function matchesQuery(text, query) {
-  return query.split(/\s+/).filter(Boolean).every(w => {
+/* A test for normalised text: every query word must start a word of the text, in any word form. A
+   Cyrillic stem of 5+ letters may also lose its last letter, for vowels that drop out ("огурцы" → "огур"
+   finds "огурец"). Words with digits or symbols ("3.2%") are found anywhere, as typed. */
+export function makeMatcher(query) {
+  const tests = query.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "")).filter(Boolean).map(w => {
+    if (!/^\p{L}+$/u.test(w)) return text => text.includes(w);
     const s = stem(w);
-    return text.includes(s) || (s !== w && s.length >= 5 && text.includes(s.slice(0, -1)));
+    const alts = s !== w && s.length >= 5 && /^\p{Script=Cyrillic}+$/u.test(s) ? [s, s.slice(0, -1)] : [s];
+    return (_, words) => words.some(tw => alts.some(a => tw.startsWith(a)));
   });
+  return text => { const words = text.split(/[^\p{L}\p{N}]+/u); return tests.every(f => f(text, words)); };
 }
+export const matchesQuery = (text, query) => makeMatcher(query)(text);
