@@ -367,7 +367,7 @@ export function bindEvents() {
         const newId = await Data.addFood({ ...f, source: "custom" });
         if (meal) openSheet(amountSheet({ ...f, id: newId, source: "mine" }, meal, back));
         else { closeSheet(); toast(tText("food.saved")); }
-      } catch (e) { S.foodsQ = q0; setStatus(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); }
+      } catch (e) { if (S.foodsQ !== q0) { S.foodsQ = q0; render(); } setStatus(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); }
     }
   });
 

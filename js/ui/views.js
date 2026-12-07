@@ -93,7 +93,7 @@ export function watchFoodsHead() {
     const y = Math.max(0, Math.min(window.scrollY, maxY)); // ignore the rubber-band bounce at either end
     // While the on-screen keyboard is open for the box, iOS scrolls the page to fit it: that must not hide the box.
     const vv = window.visualViewport;
-    if (document.activeElement?.id === "fq" && vv && keyboardInset(window.innerHeight, vv.height, vv.offsetTop) > 80) { foodsHead.anchor = y; return; }
+    if (document.activeElement?.id === "fq" && vv && keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop) > 80) { foodsHead.anchor = y; return; }
     if (afterLock) { afterLock = false; measureFoodsHead(); foodsHead = { shown: !head.classList.contains("away"), anchor: y }; return; } // the page put back where it was
     const was = !head.classList.contains("away"); // a redraw brings it back
     foodsHead = headState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, headStart, headHeight);
@@ -103,6 +103,13 @@ export function watchFoodsHead() {
   }, { passive: true });
   // The top bar and the list change size with fonts, text size and rotation.
   window.addEventListener("resize", measureFoodsHead);
+  // Saves made in a sheet redraw the list while the page is locked, so measure again once the sheet closes.
+  let locked = false;
+  new MutationObserver(() => {
+    const now = document.documentElement.classList.contains("sheet-open");
+    if (locked && !now) measureFoodsHead();
+    locked = now;
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   document.fonts?.ready.then(measureFoodsHead);
 }
 
