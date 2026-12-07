@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fm, r1, shift, scale, norm, dkey, keepsKeyboard, keyboardInset, panelBlocks } from "../js/util.js";
+import { fm, r1, shift, scale, norm, dkey, headShown, keepsKeyboard, keyboardInset, panelBlocks } from "../js/util.js";
 
 test("fm rounds big numbers and keeps one decimal for small ones", () => {
   assert.equal(fm(123.6), "124");
@@ -43,4 +43,11 @@ test("keepsKeyboard tells text fields from other taps", () => {
   assert.equal(keepsKeyboard({ tagName: "SELECT" }), false);
   assert.equal(keepsKeyboard({ tagName: "BUTTON", type: "submit" }), false);
   assert.equal(keepsKeyboard(null), false);
+});
+test("headShown hides the search header on scroll down and shows it on scroll up", () => {
+  assert.equal(headShown(50, 0, 60, 100, true), true);     // still near the top
+  assert.equal(headShown(400, 300, 60, 100, true), false); // scrolling down
+  assert.equal(headShown(380, 400, 60, 100, false), true); // scrolling up
+  assert.equal(headShown(402, 400, 60, 100, false), false); // jitter keeps the state
+  assert.equal(headShown(100, 400, 60, 100, false), true);  // back near the top
 });

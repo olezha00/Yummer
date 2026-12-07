@@ -3,7 +3,7 @@ import { I18N, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
+import { $, esc, fm, headShown, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
@@ -112,12 +112,33 @@ export function renderSheet() {
   const kept = keepFocus && document.getElementById(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); } // a closed keyboard stays closed
+  if (s.step === "search") watchSearchHead(root);
 }
 
 export function sheetSearch(s) {
   return `<h3>${t("search.add", { meal: mealLabel(s.meal) })}${closeBtn()}</h3>
+    <div class="shead" id="shead">
     <input type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocorrect="on" spellcheck="true" enterkeyhint="search" data-autofocus>
+    <div class="tools">
+    <button class="tool" data-act="scan">${ICON.scan}${t("search.scan")}</button>
+    <button class="tool" data-act="labelPhoto">${ICON.label}${t("search.labelPhoto")}</button>
+    <button class="tool" data-act="toAI">${ICON.ai}${t("search.describe")}</button></div></div>
     <div id="sbody">${sheetSearchBody(s)}</div>`;
+}
+
+/* The search box and the three add buttons stick to the top of the search sheet. They slide away while
+   the list scrolls down and come back as soon as it scrolls up, so they can be used anywhere in the list. */
+function watchSearchHead(root) {
+  const panel = root.querySelector(".sheet.tall .panel"), head = root.querySelector("#shead");
+  if (!panel || !head) return;
+  const start = head.offsetTop;
+  let last = panel.scrollTop, shown = true;
+  panel.addEventListener("scroll", () => {
+    const y = panel.scrollTop;
+    shown = headShown(y, last, start, head.offsetHeight, shown);
+    last = y;
+    head.classList.toggle("away", !shown);
+  }, { passive: true });
 }
 
 export function sheetSearchBody(s) {
@@ -131,10 +152,6 @@ export function sheetSearchBody(s) {
     results = [...mine, ...genericFoods()].map(f => [f, score(f)]).filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1]).slice(0, 30).map(([f]) => f);
   } else results = null;
-  const tools = `<div class="tools">
-    <button class="tool" data-act="scan">${ICON.scan}${t("search.scan")}</button>
-    <button class="tool" data-act="labelPhoto">${ICON.label}${t("search.labelPhoto")}</button>
-    <button class="tool" data-act="toAI">${ICON.ai}${t("search.describe")}</button></div>`;
   let list = "";
   const row = f => `<button class="item" data-act="pick" data-src="${esc(f.source)}" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}</span>${f.own ? ownTag() : f.source === "generic" ? `<span class="tag">${t("search.tagGeneric")}</span>` : f.source === "recent" ? `<span class="tag">${t("search.tagRecent")}</span>` : f.source === "off" ? '<span class="tag">OFF</span>' : ""}</div>
     <div class="sub num">${f.brand ? esc(f.brand) + " · " : ""}${t("search.per100", { kcal: Math.round(f.kcal) })} · ${dots(f)}</div></div></button>`;
@@ -142,7 +159,7 @@ export function sheetSearchBody(s) {
     `<div class="empty">${t("search.nothing", { q: s.q })} <button class="btn" data-act="newFood" style="padding:4px 10px">${t("search.createFood")}</button></div>`;
   else if (s.recent?.length) { const own = ownFoodIds(S.foods); list = `<p class="small muted" style="margin:4px 0">${t("search.recent")}</p><div class="results">${s.recent.map(e => row({ id: "r:" + e.name, name: e.name, ...e.per100, source: "recent", own: own.has(e.foodId) })).join("")}</div>`; }
   else list = `<p class="small muted">${t("search.intro", { n: GENERIC_COUNT })}</p>`;
-  return `${tools}<div class="status ${s.err ? "err" : ""}" id="sstatus">${esc(s.status || "")}</div>${list}
+  return `<div class="status ${s.err ? "err" : ""}" id="sstatus">${esc(s.status || "")}</div>${list}
     ${offBlock(s, row)}`;
 }
 
