@@ -119,7 +119,7 @@ export async function runOffSearch(translate = false) {
   const current = () => seq === offSeq && ui.sheet === sheet; // the same sheet, and no newer search
   try {
     const polish = translate || hasTranslation(q); // a saved translation is used, so the results are the Polish ones
-    const r = await offSearchLive(q, ctl.signal, polish);
+    const r = await offSearchLive(q, ctl.signal, polish).finally(() => { offLast = Date.now(); }); // the gap counts from the end of a slow search
     if (seq === offSeq) offKept = { q, items: r.items, query: r.query, translated: polish, lang: I18N.lang }; // kept for Back even if the step changed
     if (!current() || q !== (sheet.q || "").trim()) return; // the box holds another query by now
     Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: polish });

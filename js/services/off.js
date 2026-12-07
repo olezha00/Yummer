@@ -79,9 +79,9 @@ export const legacySearchURL = q => "https://world.openfoodfacts.org/cgi/search.
 /* Translations of search queries to Polish, kept for this session so a repeated search costs no AI call. */
 const toPolish = new Map();
 function remember(q, pl) { if (toPolish.size >= 50) toPolish.delete(toPolish.keys().next().value); toPolish.set(q, pl); }
-/** Whether a search for q could be translated to Polish by the AI (it costs an AI call). */
 /** Whether q was put into Polish before, so a search for it uses the translation. */
 export const hasTranslation = q => toPolish.has(q);
+/** Whether a search for q could be translated to Polish by the AI (it costs an AI call). */
 export const canTranslate = q => I18N.lang !== "pl" && /\p{L}/u.test(q) && !/[ąćęłńóśźż]/i.test(q) && AI.ready();
 async function polishQuery(q, translate) {
   const cached = toPolish.get(q);
