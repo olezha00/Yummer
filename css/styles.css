@@ -128,7 +128,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .sheet .panel { background: var(--surface); width: 100%; max-width: 560px; max-height: min(88vh, calc(var(--vvh, 100vh) - 12px)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 20px 20px 0 0; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 /* Search keeps one height while results change, so the search box (and its caret) never moves. */
 .sheet.tall .panel { height: min(88vh, calc(var(--vvh, 100vh) - 12px)); }
-html.sheet-open, html.sheet-open body { overflow: hidden; } /* the page behind an open sheet must not take over the scroll */
+/* The page behind an open sheet is pinned where it was scrolled to, so the keyboard cannot move it. */
+html.sheet-open { overflow: hidden; }
+html.sheet-open body { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) - var(--lock-y, 0px)); overflow: hidden; }
+html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
 .sheet .grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 10px; }
 .sheet h3 { font-family: var(--display); font-size: 20px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .sheet h3 button { border: 0; background: var(--sunk); border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: 16px; }

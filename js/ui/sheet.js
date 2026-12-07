@@ -31,7 +31,7 @@ function touchMove(ev) {
   if (panel && !panelBlocks(panel.scrollTop, panel.scrollHeight, panel.clientHeight, dy)) return;
   if (ev.cancelable) ev.preventDefault();
 }
-let tracking = false;
+let tracking = false, lockedY = 0;
 function trackKeyboard(on) {
   const vv = window.visualViewport;
   if (!vv || on === tracking) return;
@@ -39,9 +39,14 @@ function trackKeyboard(on) {
   const f = on ? "addEventListener" : "removeEventListener";
   vv[f]("resize", fitToKeyboard); vv[f]("scroll", fitToKeyboard);
   document[f]("touchstart", touchStart, { passive: true }); document[f]("touchmove", touchMove, { passive: false });
-  document.documentElement.classList.toggle("sheet-open", on);
-  if (on) fitToKeyboard();
-  else { document.documentElement.style.removeProperty("--kb"); document.documentElement.style.removeProperty("--vvh"); }
+  const html = document.documentElement;
+  // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
+  if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
+  else {
+    html.classList.remove("sheet-open");
+    for (const v of ["--kb", "--vvh", "--lock-y"]) html.style.removeProperty(v);
+    window.scrollTo(0, lockedY);
+  }
 }
 export const ICON = {
   scan: `<svg viewBox="0 0 24 24"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>`,
