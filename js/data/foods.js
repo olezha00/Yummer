@@ -124,49 +124,51 @@ export function mealLabel(k) { return MEAL_KEYS.includes(k) ? tText("meal." + k)
 
 /* Search ignores word endings (plural, case, gender), so "помидоры" finds "Помидор", "jabłka" finds
    "Jabłko" and "tomatoes" finds "Tomato". Text must already go through norm() (й→и, ё→е, ł→l, no accents).
-   The longest known ending is cut off while at least 3 letters stay; the rest is matched as a prefix. */
-const ENDINGS = [
+   stem() cuts the longest known ending while at least 3 letters stay (4 for adjective endings, so that
+   "сырая" (raw) does not become "сыр" (cheese)). Stems are compared whole, never as prefixes. */
+const ADJ = ["ого", "его", "ому", "ему", "ыми", "ими", "ых", "их", "ые", "ие", "ая", "яя", "ое", "ее", "ую", "юю", "ыи", "ии", "ои"];
+const ENDINGS = [...new Set([
   // Russian
-  "иями", "ями", "ами", "ого", "его", "ому", "ему", "ыми", "ими", "иях", "ях", "ах", "ов", "ев", "еи", "ам", "ям", "ом", "ем",
-  "ои", "ою", "ые", "ие", "ая", "яя", "ое", "ее", "ую", "юю", "ых", "их", "ыи", "ии", "иа", "а", "я", "о", "е", "ы", "и", "у", "ю", "ь",
+  ...ADJ, "иями", "ями", "ами", "иях", "ях", "ах", "ов", "ев", "еи", "ам", "ям", "ом", "ем", "ою", "иа",
+  "а", "я", "о", "е", "ы", "и", "у", "ю", "ь",
   // Polish
   "ami", "ach", "owie", "ow", "om", "ego", "emu", "ych", "ich", "ymi", "imi", "ie", "ia", "y", "i", "a", "e", "o", "u",
   // English ("ies" becomes "y" in stem())
   "es", "s",
   // German
   "en", "er", "n",
-].sort((a, b) => b.length - a.length);
+])].sort((a, b) => b.length - a.length);
 export function stem(w) {
   if (!/^\p{L}+$/u.test(w)) return w; // numbers, codes and "3.2%" stay as typed
   if (/^[a-z]{3,}ies$/.test(w)) return w.slice(0, -3) + "y"; // berries → berry
-  for (const e of ENDINGS) if (w.length - e.length >= 3 && w.endsWith(e)) return w.slice(0, -e.length);
+  for (const e of ENDINGS) if (w.length - e.length >= (ADJ.includes(e) ? 4 : 3) && w.endsWith(e)) return w.slice(0, -e.length);
   return w;
 }
-/* The form-free key of one word: the ending cut, then a final vowel left by a plural ending (tomatoes →
-   tomato → tomat, like tomato and Tomaten), and a vowel that drops out restored to one shape (огурец and
-   огурцы → огурц, ogórek and ogórki → ogork). */
-export function wordKey(w) {
-  let k = stem(w);
-  if (k.length >= 5) k = k.replace(/[aeiouy]$/, "");
-  return k.length >= 4 ? k.replace(/[eoео](\p{L})$/u, "$1") : k;
+/* The forms one word of a food name can be found by: itself, its stem, and, for a vowel that drops out
+   in other forms, the word without it (огурец → огурц, as in огурцы; ogórek → ogork, as in ogórki). */
+function forms(w) {
+  const f = [w, stem(w)];
+  if (w.length >= 5 && /(ец|ок|ек|ec|ok|ek)$/.test(w)) f.push(w.slice(0, -2) + w.slice(-1));
+  return f;
 }
-const keyCache = new Map(); // normalised food text → Set of its word keys
-function keysOf(text) {
-  let keys = keyCache.get(text);
-  if (!keys) {
-    if (keyCache.size > 5000) keyCache.clear();
-    keys = new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map(wordKey));
-    keyCache.set(text, keys);
+const keyCache = new Map(); // normalised food text → Set of the forms of its words
+const CACHE_MAX = 5000;
+function formsOf(text) {
+  let set = keyCache.get(text);
+  if (!set) {
+    if (keyCache.size >= CACHE_MAX) keyCache.delete(keyCache.keys().next().value); // drop the oldest only
+    set = new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).flatMap(forms));
+    keyCache.set(text, set);
   }
-  return keys;
+  return set;
 }
 /* A test for normalised text: every query word is found as typed anywhere in the text (as before, so
-   "brot" finds "Vollkornbrot"), or in another form of a word of the text ("помидоры" finds "помидор"). */
+   "brot" finds "Vollkornbrot"), or its stem equals a form of a word of the text ("помидоры" → "помидор"). */
 export function makeMatcher(query) {
   const tests = query.split(/\s+/).filter(Boolean).map(w => {
     const bare = w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "");
-    const key = /^\p{L}+$/u.test(bare) ? wordKey(bare) : null;
-    return text => text.includes(w) || (bare && text.includes(bare)) || (key != null && keysOf(text).has(key));
+    const key = /^\p{L}+$/u.test(bare) ? stem(bare) : null;
+    return text => text.includes(w) || (bare && text.includes(bare)) || (key != null && formsOf(text).has(key));
   });
   return text => tests.every(f => f(text));
 }

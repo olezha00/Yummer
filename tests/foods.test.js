@@ -58,6 +58,14 @@ test("matchesQuery finds a food whatever form of the word is typed", () => {
   assert.equal(has("Масло сливочное", "сливки"), false);
   assert.equal(has("Свиная грудинка", "грудки"), false);
   assert.equal(has("Яблоко", "("), false);
+  assert.equal(has("Onion", "onions"), true);
+  assert.equal(has("Mushroom", "mushrooms"), true);
+  assert.equal(has("Lemon", "lemons"), true);
+  assert.equal(has("Butter", "button"), false);
+  assert.equal(has("Button mushrooms", "butter"), false);
+  assert.equal(has("Frankfurters (Wiener)", "wine"), false);
+  assert.equal(has("Сыр гауда", "сырая"), false);
+  assert.equal(has("Сыр гауда", "сыры"), true);
   assert.equal(has("Помидор", "огурец"), false);
   assert.equal(has("Помидор", "помидоры огурцы"), false);
 });
