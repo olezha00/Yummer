@@ -104,7 +104,7 @@ export function renderSheet() {
     const st = document.getElementById("sstatus"); // in the sticky header, so messages from the add buttons stay in view
     if (st) { st.textContent = s.status || ""; st.className = "status" + (s.err ? " err" : ""); }
     const head = document.getElementById("shead");
-    if (s.status && head) { head.classList.remove("away"); head.inert = false; } // bring a new message into view
+    if (s.status && head) head.classList.add("pinned"); // bring a new message into view
     return;
   }
   const fresh = s !== shown;
@@ -135,22 +135,21 @@ export function sheetSearch(s) {
     <div id="sbody">${sheetSearchBody(s)}</div>`;
 }
 
-/* The search box and the three add buttons stick to the top of the search sheet. They slide away while
-   the list scrolls down and come back as soon as it scrolls up, so they can be used anywhere in the list. */
+/* The search box and the three add buttons scroll away with the list going down, and come back pinned to
+   the top as soon as the list scrolls up, so they can be used anywhere in the list. */
 function watchSearchHead(root) {
   const panel = root.querySelector(".sheet.tall .panel"), head = root.querySelector("#shead");
   if (!panel || !head) return;
   const start = head.offsetTop;
-  let state = { shown: true, anchor: panel.scrollTop }, height = head.offsetHeight;
+  let state = { pinned: false, anchor: panel.scrollTop };
   panel.addEventListener("scroll", () => {
     // Clamp, so the rubber-band bounce at either end does not count as a scroll.
     const y = Math.max(0, Math.min(panel.scrollTop, panel.scrollHeight - panel.clientHeight));
-    const was = !head.classList.contains("away"); // a status message may have brought it back
-    if (was) height = head.offsetHeight;          // a status line can make it taller
-    state = headState({ shown: was, anchor: was === state.shown ? state.anchor : y }, y, start, height);
-    if (!state.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
-    head.classList.toggle("away", !state.shown);
-    head.inert = !state.shown; // hidden controls are not reachable by keyboard or screen reader
+    const was = head.classList.contains("pinned"); // a status message may have pinned it
+    state = headState({ pinned: was, anchor: was === state.pinned ? state.anchor : y }, y, start);
+    head.classList.toggle("pinned", state.pinned);
+    // Once it has scrolled out of view, nobody should type into it unseen.
+    if (!state.pinned && y > start + head.offsetHeight && head.contains(document.activeElement)) document.activeElement.blur();
   }, { passive: true });
 }
 
