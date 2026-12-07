@@ -8,7 +8,7 @@ import { offByBarcode, offComplete, offErrorText, offSearchLive } from "./servic
 import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
-import { clearToast, foodsBody, render, toast, watchFoodsHead } from "./ui/views.js";
+import { clearToast, foodsBody, measureFoodsHead, render, toast, watchFoodsHead } from "./ui/views.js";
 import { $, r1, scale, shift, today } from "./util.js";
 
 /* ---------- Photos (barcode or label) ---------- */
@@ -213,7 +213,7 @@ export function bindEvents() {
     if (!b) return;
     const act = b.dataset.act;
     switch (act) {
-      case "tab": S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); break;
+      case "tab": S.tab = b.dataset.tab; S.foodsQ = ""; render(); window.scrollTo(0, 0); break;
       case "day": S.date = shift(S.date, +b.dataset.d); render(); watchDay(); break;
       case "close": closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
@@ -305,7 +305,7 @@ export function bindEvents() {
   document.addEventListener("input", ev => {
     const el = ev.target;
     if (!ui.sheet) {
-      if (el.id === "fq") { S.foodsQ = el.value; const body = $("#fbody"); if (body) body.innerHTML = foodsBody(); return; }
+      if (el.id === "fq") { S.foodsQ = el.value; const body = $("#fbody"); if (body) { body.innerHTML = foodsBody(); measureFoodsHead(); } return; }
       if (el.id && el.id.startsWith("g-")) {
         const n = id => +($("#" + id)?.value || 0);
         const calc = $("#g-calc"); if (calc) calc.textContent = Math.round(n("g-protein") * 4 + n("g-fat") * 9 + n("g-carbs") * 4) + " " + tText("unit.kcal");
@@ -361,6 +361,7 @@ export function bindEvents() {
           if (meal && back) { openSheet(amountSheet({ ...(S.foods.find(x => x.id === id) || f), id, source: "mine" }, meal, back)); toast(tText("food.saved")); return; }
           closeSheet(); toast(tText("food.saved")); return;
         }
+        S.foodsQ = ""; // so My foods shows the new food
         const newId = await Data.addFood({ ...f, source: "custom" });
         if (meal) openSheet(amountSheet({ ...f, id: newId, source: "mine" }, meal, back));
         else { closeSheet(); toast(tText("food.saved")); }

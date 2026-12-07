@@ -70,22 +70,35 @@ export function foodsBody() {
 
 /* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (same rule as
    the Add food sheet, headState in util.js). One window listener; it finds the current #fhead each time,
-   since render() rebuilds it. Scrolls while a sheet locks the page (and the jump back when it closes) are skipped. */
-let foodsHead = { shown: true, anchor: 0 };
+   since render() rebuilds it. Layout is measured in measureFoodsHead(), so a scroll only reads scrollY.
+   Scrolls while a sheet locks the page, and the jump back when it closes, do not count. */
+let foodsHead = { shown: true, anchor: 0 }, headStart = 0, headHeight = 0, maxY = 0, afterLock = false;
+export function measureFoodsHead() {
+  const html = document.documentElement, top = document.querySelector("#app header.top");
+  if (top) html.style.setProperty("--top-h", top.offsetHeight + "px"); // the head sticks just below the top bar
+  const head = document.getElementById("fhead");
+  if (!head || html.classList.contains("sheet-open")) return;
+  const prev = head.previousElementSibling, stick = parseFloat(getComputedStyle(head).top) || 0;
+  headStart = prev ? prev.getBoundingClientRect().bottom + window.scrollY - stick : 0; // scroll where the head starts to stick
+  headHeight = head.offsetHeight;
+  maxY = html.scrollHeight - window.innerHeight;
+}
 export function watchFoodsHead() {
   window.addEventListener("scroll", () => {
     const head = document.getElementById("fhead");
-    if (!head || document.documentElement.classList.contains("sheet-open")) return;
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    const y = Math.max(0, Math.min(window.scrollY, max)); // ignore the rubber-band bounce at either end
-    const prev = head.previousElementSibling, stick = parseFloat(getComputedStyle(head).top) || 0;
-    const start = prev ? prev.getBoundingClientRect().bottom + window.scrollY - stick : 0; // scroll where the head starts to stick
+    if (document.documentElement.classList.contains("sheet-open")) { afterLock = true; return; }
+    if (!head) return;
+    const y = Math.max(0, Math.min(window.scrollY, maxY)); // ignore the rubber-band bounce at either end
+    if (afterLock) { afterLock = false; foodsHead = { shown: !head.classList.contains("away"), anchor: y }; return; } // the page put back where it was
     const was = !head.classList.contains("away"); // a redraw brings it back
-    foodsHead = headState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, start, head.offsetHeight);
+    foodsHead = headState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, headStart, headHeight);
     if (!foodsHead.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
     head.classList.toggle("away", !foodsHead.shown);
     head.inert = !foodsHead.shown;
   }, { passive: true });
+  // The top bar and the list change size with fonts, text size and rotation.
+  window.addEventListener("resize", measureFoodsHead);
+  document.fonts?.ready.then(measureFoodsHead);
 }
 
 export function viewSettings() {
@@ -147,11 +160,13 @@ export function render() {
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button></div>` : ""}</header>`;
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
-  const active = document.activeElement?.id;
+  const active = document.activeElement?.id, caret = active === "fq" ? document.activeElement.selectionStart : null;
   app.innerHTML = head + body + `<div id="toast" class="toast${S.toastErr ? " err" : ""}" role="status">${toastHTML()}</div>`;
-  if (active && (S.tab === "settings" || active === "fq")) { const el = document.getElementById(active); if (el) el.focus(); }
-  const top = app.querySelector("header.top"); // the My foods head sticks just below the top bar
-  if (top) document.documentElement.style.setProperty("--top-h", top.offsetHeight + "px");
+  if (active && (S.tab === "settings" || active === "fq")) {
+    const el = document.getElementById(active);
+    if (el) { el.focus(); if (caret != null) try { el.setSelectionRange(caret, caret); } catch {} } // keep the caret where it was
+  }
+  measureFoodsHead();
   renderTabs();
 }
 export function renderTabs() {
