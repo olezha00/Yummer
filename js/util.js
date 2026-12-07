@@ -26,6 +26,7 @@ export function clean(o) { const out = {}; for (const [k, v] of Object.entries(o
 export const keyboardInset = (layoutH, vvH, vvTop) => Math.max(0, Math.round((+layoutH || 0) - (+vvH || 0) - (+vvTop || 0)));
 /* True when a scroll box cannot move further for a finger drag of dy px (dy > 0 drags down, towards the top of the list). */
 export const panelBlocks = (top, height, client, dy) => height <= client + 1 || (dy > 0 && top <= 0) || (dy < 0 && top + client >= height - 1);
-/* True for elements that need the on-screen keyboard (text fields), so tapping them must not close it. */
-export const keepsKeyboard = (tag, type) => tag === "TEXTAREA" || tag === "SELECT" ||
-  (tag === "INPUT" && !/^(button|submit|reset|checkbox|radio|file|range|color|image)$/i.test(type || ""));
+/* True for elements that type with the on-screen keyboard (enabled, editable text fields), so tapping them must not close it. */
+const TEXT_TYPES = /^(|text|search|email|number|tel|url|password)$/i;
+export const keepsKeyboard = el => !!el && !el.disabled && !el.readOnly &&
+  (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && TEXT_TYPES.test(el.type || "")) || !!el.isContentEditable);

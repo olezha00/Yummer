@@ -31,10 +31,16 @@ test("panelBlocks stops drags a scroll box cannot take", () => {
   assert.equal(panelBlocks(250, 1000, 500, 10), false); // in the middle
 });
 test("keepsKeyboard tells text fields from other taps", () => {
-  assert.equal(keepsKeyboard("INPUT", "search"), true);
-  assert.equal(keepsKeyboard("INPUT", "number"), true);
-  assert.equal(keepsKeyboard("TEXTAREA"), true);
-  assert.equal(keepsKeyboard("INPUT", "checkbox"), false);
-  assert.equal(keepsKeyboard("BUTTON", "submit"), false);
-  assert.equal(keepsKeyboard("DIV"), false);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "search" }), true);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "number" }), true);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "" }), true);
+  assert.equal(keepsKeyboard({ tagName: "TEXTAREA" }), true);
+  assert.equal(keepsKeyboard({ tagName: "DIV", isContentEditable: true }), true);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "text", readOnly: true }), false);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "text", disabled: true }), false);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "date" }), false);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "checkbox" }), false);
+  assert.equal(keepsKeyboard({ tagName: "SELECT" }), false);
+  assert.equal(keepsKeyboard({ tagName: "BUTTON", type: "submit" }), false);
+  assert.equal(keepsKeyboard(null), false);
 });

@@ -20,7 +20,9 @@ function fitToKeyboard() {
   st.setProperty("--kb", kb + "px");
   st.setProperty("--vvh", vv.height + "px");
   const a = document.activeElement; // pinch-zoom also shrinks the visual viewport: only a focused field means a keyboard
-  document.documentElement.classList.toggle("kb-open", kb > 80 && !!a?.closest?.(".sheet") && keepsKeyboard(a.tagName, a.type));
+  // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
+  document.documentElement.classList.toggle("kb-short", kb > 80 && vv.height < 0.45 * document.documentElement.clientHeight);
+  document.documentElement.classList.toggle("kb-open", kb > 80 && !!a?.closest?.(".sheet") && keepsKeyboard(a));
 }
 /* iOS hands a drag that the sheet cannot take (at the top or bottom of the list, or outside it) to the
    page, which then pans under the keyboard and swallows the next swipes until it settles. Keep every
@@ -32,12 +34,13 @@ const SCROLL_SLOP = 10; // px a finger moves before it counts as a scroll, not a
 // the sheet does not slide under the finger before the button's click lands.
 function hideKeyboard() {
   const a = document.activeElement;
-  if (a && a !== document.body && a.closest?.(".sheet") && keepsKeyboard(a.tagName, a.type)) a.blur();
+  if (a && a !== document.body && a.closest?.(".sheet") && keepsKeyboard(a)) a.blur();
 }
 function touchStart(ev) {
+  if (ev.touches.length !== 1) return; // a second finger (pinch) does not start a new gesture
   touchY = startY = ev.touches[0]?.clientY ?? 0;
   const el = ev.target;
-  onField = keepsKeyboard(el.tagName, el.type);
+  onField = keepsKeyboard(el);
   startScroll = el.closest?.(".sheet .panel")?.scrollTop ?? 0;
   if (el.closest?.(".sheet") && !onField && !el.closest("button, a, label, [data-act]")) hideKeyboard();
 }
@@ -62,10 +65,16 @@ function trackKeyboard(on) {
   // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
   if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
   else {
-    html.classList.remove("sheet-open", "kb-open");
+    html.classList.remove("sheet-open", "kb-open", "kb-short");
     for (const v of ["--kb", "--vvh", "--lock-y"]) html.style.removeProperty(v);
     window.scrollTo(0, lockedY);
   }
+}
+// A selector that finds the same control after a re-render: its id, or its data-act and data-* values.
+function focusKey(el) {
+  if (el.id) return "#" + CSS.escape(el.id);
+  if (!el.dataset?.act) return null;
+  return Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join("");
 }
 export const ICON = {
   scan: `<svg viewBox="0 0 24 24"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>`,
@@ -89,13 +98,13 @@ export function renderSheet() {
   else if (s.step === "ai") inner = sheetAI(s);
   else if (s.step === "food") inner = sheetFood(s);
   else if (s.step === "editEntry") inner = sheetAmount(s);
-  const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
-  const selStart = keepFocus ? document.activeElement.selectionStart : null;
-  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel" tabindex="-1"><div class="grab"></div>${inner}</div>${s.step === "search" ? '<div class="kbblur" aria-hidden="true"></div>' : ""}</div>`;
-  const kept = keepFocus && document.getElementById(keepFocus);
+  const act = document.activeElement && root.contains(document.activeElement) ? document.activeElement : null;
+  const keepFocus = act ? focusKey(act) : null;
+  const selStart = act && keepsKeyboard(act) ? act.selectionStart : null;
+  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div>${s.step === "search" ? '<div class="kbblur" aria-hidden="true"></div>' : ""}</div>`;
+  const kept = keepFocus && root.querySelector(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); }
-  else if (!root.contains(document.activeElement)) root.querySelector(".panel")?.focus({ preventScroll: true }); // keep focus inside the dialog
 }
 
 export function sheetSearch(s) {
