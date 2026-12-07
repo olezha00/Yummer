@@ -356,7 +356,7 @@ export function bindEvents() {
       const f = readFoodForm();
       if (!f.name || [f.kcal, f.protein, f.fat, f.carbs].some(x => x == null)) { ui.sheet.food = f; return setStatus(tText("food.fillAll"), true); }
       if (f.barcode && !ui.sheet.id && S.foods.some(x => x.barcode === f.barcode)) { ui.sheet.food = f; ui.sheet.matches = findMatches(f, S.foods); return setStatus(tText("food.duplicateBarcode"), true); }
-      const meal = ui.sheet.meal, id = ui.sheet.id, back = ui.sheet.backTo;
+      const meal = ui.sheet.meal, id = ui.sheet.id, back = ui.sheet.backTo, q0 = S.foodsQ;
       try {
         if (S.foodsQ && !searchFoods([f], S.foodsQ).length) S.foodsQ = ""; // so My foods still shows the saved food
         if (id) {
@@ -367,7 +367,7 @@ export function bindEvents() {
         const newId = await Data.addFood({ ...f, source: "custom" });
         if (meal) openSheet(amountSheet({ ...f, id: newId, source: "mine" }, meal, back));
         else { closeSheet(); toast(tText("food.saved")); }
-      } catch (e) { setStatus(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); }
+      } catch (e) { S.foodsQ = q0; setStatus(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); }
     }
   });
 

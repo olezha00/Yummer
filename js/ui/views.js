@@ -3,7 +3,7 @@ import { deviceLang, DICTS, I18N, LANGS, raw, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { APP_VERSION } from "../services/updates.js";
 import { S } from "../state.js";
-import { $, dateLabel, esc, fm, headState } from "../util.js";
+import { $, dateLabel, esc, fm, headState, keyboardInset } from "../util.js";
 
 /* ---------- Rendering ---------- */
 export function totals(list) { return list.reduce((sum, e) => ({ kcal: sum.kcal + (+e.kcal || 0), protein: sum.protein + (+e.protein || 0), fat: sum.fat + (+e.fat || 0), carbs: sum.carbs + (+e.carbs || 0) }), { kcal: 0, protein: 0, fat: 0, carbs: 0 }); }
@@ -88,10 +88,12 @@ export function measureFoodsHead() {
 export function watchFoodsHead() {
   window.addEventListener("scroll", () => {
     const head = document.getElementById("fhead");
+    if (!head) { afterLock = false; return; }
     if (document.documentElement.classList.contains("sheet-open")) { afterLock = true; return; }
-    if (!head) return;
-    if (document.activeElement?.id === "fq") return; // typing: iOS scrolls to fit the keyboard, which must not hide the box
     const y = Math.max(0, Math.min(window.scrollY, maxY)); // ignore the rubber-band bounce at either end
+    // While the on-screen keyboard is open for the box, iOS scrolls the page to fit it: that must not hide the box.
+    const vv = window.visualViewport;
+    if (document.activeElement?.id === "fq" && vv && keyboardInset(window.innerHeight, vv.height, vv.offsetTop) > 80) { foodsHead.anchor = y; return; }
     if (afterLock) { afterLock = false; measureFoodsHead(); foodsHead = { shown: !head.classList.contains("away"), anchor: y }; return; } // the page put back where it was
     const was = !head.classList.contains("away"); // a redraw brings it back
     foodsHead = headState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, headStart, headHeight);
@@ -160,8 +162,9 @@ export function viewGoals() {
 export function render() {
   const app = $("#app"), active = document.activeElement?.id;
   // Typing in My foods search: redraw only the list, since a new input would close the iOS keyboard.
-  const fbody = active === "fq" && S.tab === "foods" && S.foods.length ? document.getElementById("fbody") : null;
-  if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); return; }
+  const fq = active === "fq" && S.tab === "foods" && S.mode !== "loading" && S.foods.length ? document.getElementById("fq") : null;
+  const fbody = fq && fq.value === S.foodsQ ? document.getElementById("fbody") : null; // a cleared search redraws all
+  if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); renderTabs(); return; }
   const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" ? `<div class="datenav">
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
