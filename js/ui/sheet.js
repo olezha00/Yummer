@@ -139,12 +139,13 @@ export function sheetSearch(s) {
 function watchSearchHead(root) {
   const panel = root.querySelector(".sheet.tall .panel"), head = root.querySelector("#shead");
   if (!panel || !head) return;
-  const start = head.offsetTop, height = head.offsetHeight;
-  let last = panel.scrollTop, shown = true;
+  const start = head.offsetTop;
+  let last = panel.scrollTop, height = head.offsetHeight;
   panel.addEventListener("scroll", () => {
-    const y = panel.scrollTop;
+    const y = panel.scrollTop, a = document.activeElement, was = !head.classList.contains("away");
+    if (was) height = head.offsetHeight; // measured only while shown (a status line can make it taller)
     // While the search box is in use it stays in view, so nobody types into a hidden field.
-    shown = head.contains(document.activeElement) || headShown(y, last, start, height, shown);
+    const shown = (head.contains(a) && keepsKeyboard(a)) || headShown(y, last, start, height, was);
     last = y;
     head.classList.toggle("away", !shown);
     head.inert = !shown; // hidden controls are not reachable by keyboard or screen reader
