@@ -100,7 +100,7 @@ export function scheduleOffSearch() {
   if (s.offBusy) { offSeq++; offCtl?.abort(); s.offBusy = false; } // the query changed: drop the old search
   if (s.offFor !== q) restoreOff(s);
   // After an error only going back online retries by itself; otherwise Search again or Enter does.
-  if (!offAutoSearch(q, navigator.onLine) || (s.offFor === q && !(s.offErr && s.offErrCode === "offline"))) return;
+  if (!offAutoSearch(q, navigator.onLine) || (s.offFor === q && !(s.offErr && ["offline", "network"].includes(s.offErrCode)))) return;
   offTimer = setTimeout(() => runOffSearch(), Math.max(OFF_PAUSE, offLast + OFF_GAP - Date.now()));
 }
 /** Searches now: on Enter, Retry or "Search in Polish" (translate: the AI puts the query into Polish first). */
@@ -124,7 +124,8 @@ export async function runOffSearch(translate = false) {
     Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: translate });
   } catch (e) {
     if (!current() || e?.code === "aborted" || q !== (sheet.q || "").trim()) return;
-    Object.assign(sheet, { offErr: offErrorText(e), offErrCode: e?.code || "", offResults: null, offFor: q });
+    if (e?.code === "ai") { sheet.offBusy = false; return setStatus(e.message, true); } // results stay, the button too
+    Object.assign(sheet, { offErr: offErrorText(e), offErrCode: e?.code || "network", offResults: null, offFor: q });
   }
   sheet.offBusy = false; renderSheet();
 }

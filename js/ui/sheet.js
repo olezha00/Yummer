@@ -102,7 +102,10 @@ export function renderSheet() {
   if (body && document.getElementById("q")) {
     body.innerHTML = sheetSearchBody(s);
     const st = document.getElementById("sstatus"); // in the search header, so messages from the add buttons stay in view
-    const fresh = st && s.status && st.textContent !== s.status;
+    const head0 = document.getElementById("shead");
+    // A message is new when its text changed or setStatus sent it again (the same text after another tap).
+    const fresh = st && s.status && head0 && (st.textContent !== s.status || head0.dataset.seq !== String(s.statusSeq || 0));
+    if (head0) head0.dataset.seq = String(s.statusSeq || 0);
     if (st) { st.textContent = s.status || ""; st.className = "status" + (s.err ? " err" : ""); }
     const head = document.getElementById("shead"), panel = head?.closest(".panel");
     // Bring a new message into view, only if the header has scrolled away (not on later renders).
@@ -265,7 +268,7 @@ export function readFoodForm() {
     kcal: n("f-kcal"), protein: n("f-protein"), fat: n("f-fat"), carbs: n("f-carbs"), serving: n("f-serving") };
 }
 
-export function setStatus(msg, err) { if (!ui.sheet) return; ui.sheet.status = msg; ui.sheet.err = !!err; renderSheet(); }
+export function setStatus(msg, err) { if (!ui.sheet) return; ui.sheet.status = msg; ui.sheet.err = !!err; ui.sheet.statusSeq = (ui.sheet.statusSeq || 0) + 1; renderSheet(); }
 
 /** After a search: let the AI estimate the product by name, or read its label, when the right product is missing. */
 function aiFallback(s) {

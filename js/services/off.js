@@ -88,8 +88,11 @@ async function polishQuery(q, translate) {
   try {
     const pl = await AI.text("Translate this food search query into Polish as it would appear on a product label in a Polish shop. Keep brand names unchanged. Reply with the Polish words only, nothing else: " + q);
     if (pl) { const out = pl.trim().replace(/^["«„“]|["»”]$/g, "").slice(0, 80); remember(q, out); return out; }
-  } catch {}
-  return q;
+  } catch (e) {
+    // The person asked for the translation: say that it failed instead of quietly searching untranslated.
+    throw Object.assign(new Error(e?.message || tText("off.err.generic")), { code: "ai" });
+  }
+  throw Object.assign(new Error(tText("off.err.generic")), { code: "ai" });
 }
 /** Whether search should look in Open Food Facts by itself once typing pauses: 3+ characters with a letter,
  *  not a barcode (those go to the barcode lookup), and online. */
