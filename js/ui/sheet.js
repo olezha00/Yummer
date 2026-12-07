@@ -3,11 +3,51 @@ import { I18N, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, norm, r1, scale } from "../util.js";
+import { $, esc, fm, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
-export function closeSheet() { ui.sheet = null; $("#sheetRoot").innerHTML = ""; }
+export function closeSheet() { ui.sheet = null; shown = null; $("#sheetRoot").innerHTML = ""; trackKeyboard(false); }
+let shown = null; // the sheet object currently on screen
+
+/* With the keyboard open, iOS keeps the layout viewport full height, so a sheet fixed to the bottom
+   sits partly under the keyboard. Lift it above the keyboard and size it to the visible area, so the
+   list scrolls inside the sheet instead of handing the gesture over to the page. */
+function fitToKeyboard() {
+  const vv = window.visualViewport, st = document.documentElement.style;
+  if (!vv) return;
+  st.setProperty("--kb", keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop) + "px");
+  st.setProperty("--vvh", vv.height + "px");
+}
+/* iOS hands a drag that the sheet cannot take (at the top or bottom of the list, or outside it) to the
+   page, which then pans under the keyboard and swallows the next swipes until it settles. Keep every
+   drag inside the sheet: cancel only the ones the panel itself cannot scroll. */
+let touchY = 0;
+function touchStart(ev) { touchY = ev.touches[0]?.clientY ?? 0; }
+function touchMove(ev) {
+  if (ev.touches.length !== 1) return;
+  const y = ev.touches[0].clientY, panel = ev.target.closest?.(".sheet .panel");
+  const dy = y - touchY; touchY = y;
+  if (panel && !panelBlocks(panel.scrollTop, panel.scrollHeight, panel.clientHeight, dy)) return;
+  if (ev.cancelable) ev.preventDefault();
+}
+let tracking = false, lockedY = 0;
+function trackKeyboard(on) {
+  const vv = window.visualViewport;
+  if (!vv || on === tracking) return;
+  tracking = on;
+  const f = on ? "addEventListener" : "removeEventListener";
+  vv[f]("resize", fitToKeyboard); vv[f]("scroll", fitToKeyboard);
+  document[f]("touchstart", touchStart, { passive: true }); document[f]("touchmove", touchMove, { passive: false });
+  const html = document.documentElement;
+  // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
+  if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
+  else {
+    html.classList.remove("sheet-open");
+    for (const v of ["--kb", "--vvh", "--lock-y"]) html.style.removeProperty(v);
+    window.scrollTo(0, lockedY);
+  }
+}
 export const ICON = {
   scan: `<svg viewBox="0 0 24 24"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>`,
   label: `<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>`,
@@ -16,9 +56,14 @@ export const ICON = {
 
 export function renderSheet() {
   const root = $("#sheetRoot");
-  if (!ui.sheet) { root.innerHTML = ""; return; }
+  if (!ui.sheet) { root.innerHTML = ""; shown = null; trackKeyboard(false); return; }
   let inner = "";
   const s = ui.sheet;
+  // Same search sheet already on screen: replace only what is below the search box. Rebuilding the
+  // input on every keystroke resets the keyboard's predictive text and the list's scroll position.
+  const body = s === shown && s.step === "search" ? document.getElementById("sbody") : null;
+  if (body && document.getElementById("q")) { body.innerHTML = sheetSearchBody(s); return; }
+  shown = s; trackKeyboard(true);
   if (s.step === "search") inner = sheetSearch(s);
   else if (s.step === "amount") inner = sheetAmount(s);
   else if (s.step === "ai") inner = sheetAI(s);
@@ -26,12 +71,18 @@ export function renderSheet() {
   else if (s.step === "editEntry") inner = sheetAmount(s);
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
   const selStart = keepFocus ? document.activeElement.selectionStart : null;
-  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div></div>`;
+  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div></div>`;
   if (keepFocus) { const el = document.getElementById(keepFocus); if (el) { el.focus(); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch {} } }
   else { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); }
 }
 
 export function sheetSearch(s) {
+  return `<h3>${t("search.add", { meal: mealLabel(s.meal) })}${closeBtn()}</h3>
+    <input type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocorrect="on" spellcheck="true" enterkeyhint="search" data-autofocus>
+    <div id="sbody">${sheetSearchBody(s)}</div>`;
+}
+
+export function sheetSearchBody(s) {
   const q = norm(s.q);
   const mine = S.foods.map(f => ({ ...f, source: "mine", own: isOwnFood(f) }));
   let results;
@@ -52,9 +103,7 @@ export function sheetSearch(s) {
     `<div class="empty">${t("search.nothing", { q: s.q })} <button class="btn" data-act="newFood" style="padding:4px 10px">${t("search.createFood")}</button></div>`;
   else if (s.recent?.length) { const own = ownFoodIds(S.foods); list = `<p class="small muted" style="margin:4px 0">${t("search.recent")}</p><div class="results">${s.recent.map(e => row({ id: "r:" + e.name, name: e.name, ...e.per100, source: "recent", own: own.has(e.foodId) })).join("")}</div>`; }
   else list = `<p class="small muted">${t("search.intro", { n: GENERIC_COUNT })}</p>`;
-  return `<h3>${t("search.add", { meal: mealLabel(s.meal) })}${closeBtn()}</h3>
-    <input type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocomplete="off" data-autofocus>
-    ${tools}<div class="status ${s.err ? "err" : ""}" id="sstatus">${esc(s.status || "")}</div>${list}
+  return `${tools}<div class="status ${s.err ? "err" : ""}" id="sstatus">${esc(s.status || "")}</div>${list}
     ${offBlock(s, row)}`;
 }
 
