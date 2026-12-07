@@ -10,6 +10,13 @@ export const dkey = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + p
 export const fromKey = k => { const [y,m,d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
 export const shift = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return dkey(d); };
 export const today = () => dkey(new Date());
+/* The date key picked in an <input type="date">, or null when it is empty or not a real calendar date. */
+export function pickedDate(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v ?? ""));
+  if (!m) return null;
+  const k = m[0];
+  return +m[1] >= 1900 && dkey(fromKey(k)) === k ? k : null;
+}
 export function dateLabel(k) {
   const td = today();
   if (k === td) return tText("day.today"); if (k === shift(td, -1)) return tText("day.yesterday"); if (k === shift(td, 1)) return tText("day.tomorrow");

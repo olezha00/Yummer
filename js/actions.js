@@ -9,7 +9,7 @@ import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
 import { clearToast, render, toast } from "./ui/views.js";
-import { $, r1, scale, shift, today } from "./util.js";
+import { $, pickedDate, r1, scale, shift, today } from "./util.js";
 
 /* ---------- Photos (barcode or label) ---------- */
 export let camPurpose = null;
@@ -209,6 +209,7 @@ export function bindEvents() {
   });
 
   document.addEventListener("click", async ev => {
+    if (ev.target.id === "datePick" && !matchMedia("(pointer: coarse)").matches) { try { ev.target.showPicker?.(); } catch { /* not allowed here; the browser's own input still works */ } return; }
     const b = ev.target.closest("[data-act]");
     if (!b) return;
     const act = b.dataset.act;
@@ -320,6 +321,7 @@ export function bindEvents() {
   });
   document.addEventListener("change", async ev => {
     if (ui.sheet && ev.target.id === "mealSel") ui.sheet.meal = ev.target.value;
+    if (ev.target.id === "datePick") { const k = pickedDate(ev.target.value); if (k && k !== S.date) { S.date = k; render(); watchDay(); } else ev.target.value = S.date; return; }
     if (ev.target.id === "langSel") { setLang(ev.target.value); applyStaticText(); await IDB.put("kv", I18N.choice, "lang"); render(); }
   });
   document.addEventListener("keydown", ev => {

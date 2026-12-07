@@ -26,6 +26,7 @@ export const pl = {
   "day.tomorrow": "Jutro",
   "day.prev": "Poprzedni dzień",
   "day.next": "Następny dzień",
+  "day.pick": "Wybierz datę",
 
   "tab.diary": "Dziennik",
   "tab.foods": "Moje produkty",
