@@ -22,8 +22,9 @@ export function macroBar(label, key, tot, g, color) {
     <div class="bar"><i style="width:${pct}%;background:var(${color})"></i></div></div>`;
 }
 /** Trash can icon for the swipe Delete button; the button carries the accessible label. */
-const CAL = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`;
 const TRASH = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>`;
+/** Calendar icon for the date picker in the Diary header. */
+const CAL = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`;
 /** Small «own» label for products the user made themselves. */
 export const ownTag = () => `<span class="tag">${t("search.tagOwn")}</span>`;
 /** One macro value with a colored round badge holding its first letter; screen readers hear the full name. */
@@ -123,7 +124,7 @@ export function render() {
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
   const active = document.activeElement?.id;
   app.innerHTML = head + body + `<div id="toast" class="toast${S.toastErr ? " err" : ""}" role="status">${toastHTML()}</div>`;
-  if (active && S.tab === "settings") { const el = document.getElementById(active); if (el) el.focus(); }
+  if (active && (S.tab === "settings" || (active === "datePick" && !matchMedia("(pointer: coarse)").matches))) { const el = document.getElementById(active); if (el) el.focus(); }
   renderTabs();
 }
 export function renderTabs() {

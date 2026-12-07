@@ -321,7 +321,7 @@ export function bindEvents() {
   });
   document.addEventListener("change", async ev => {
     if (ui.sheet && ev.target.id === "mealSel") ui.sheet.meal = ev.target.value;
-    if (ev.target.id === "datePick") { const k = pickedDate(ev.target.value); if (k && k !== S.date) { S.date = k; render(); watchDay(); } return; }
+    if (ev.target.id === "datePick") { const k = pickedDate(ev.target.value); if (k && k !== S.date) { S.date = k; render(); watchDay(); } else ev.target.value = S.date; return; }
     if (ev.target.id === "langSel") { setLang(ev.target.value); applyStaticText(); await IDB.put("kv", I18N.choice, "lang"); render(); }
   });
   document.addEventListener("keydown", ev => {
