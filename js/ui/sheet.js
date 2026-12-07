@@ -72,7 +72,7 @@ function trackKeyboard(on) {
   vv[f]("resize", fitToKeyboard); vv[f]("scroll", fitToKeyboard);
   document[f]("touchstart", touchStart, { passive: true }); document[f]("touchmove", touchMove, { passive: false });
   document[f]("touchend", touchEnd, { passive: true });
-  document[f]("focusin", fitToKeyboard); document[f]("focusout", fitToKeyboard);
+  document[f]("focusin", fitToKeyboard); // leaving a field is caught by the viewport resize as the keyboard closes
   const html = document.documentElement;
   // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
   if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
@@ -81,13 +81,6 @@ function trackKeyboard(on) {
     for (const v of ["--kb", "--vvh", "--vvtop", "--lock-y"]) html.style.removeProperty(v);
     window.scrollTo(0, lockedY);
   }
-}
-const FOCUSABLE = ".sheet button:not([disabled]), .sheet input:not([disabled]), .sheet select:not([disabled]), .sheet textarea:not([disabled]), .sheet a[href]";
-// A selector that finds the same control after a re-render: its id, or its data-act and data-* values.
-function focusKey(el) {
-  if (el.id) return "#" + CSS.escape(el.id);
-  if (!el.dataset?.act) return null;
-  return Object.entries(el.dataset).map(([k, v]) => `[data-${k.replace(/[A-Z]/g, c => "-" + c.toLowerCase())}="${CSS.escape(v)}"]`).join("");
 }
 export const ICON = {
   scan: `<svg viewBox="0 0 24 24"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>`,
@@ -104,24 +97,18 @@ export function renderSheet() {
   // input on every keystroke resets the keyboard's predictive text and the list's scroll position.
   const body = s === shown && s.step === "search" ? document.getElementById("sbody") : null;
   if (body && document.getElementById("q")) { body.innerHTML = sheetSearchBody(s); return; }
-  const fresh = s !== shown;
   shown = s; trackKeyboard(true);
   if (s.step === "search") inner = sheetSearch(s);
   else if (s.step === "amount") inner = sheetAmount(s);
   else if (s.step === "ai") inner = sheetAI(s);
   else if (s.step === "food") inner = sheetFood(s);
   else if (s.step === "editEntry") inner = sheetAmount(s);
-  const act = document.activeElement && root.contains(document.activeElement) ? document.activeElement : null;
-  const keepFocus = act ? focusKey(act) : null;
-  const selStart = act && keepsKeyboard(act) ? act.selectionStart : null;
-  const actIndex = act ? [...root.querySelectorAll(FOCUSABLE)].indexOf(act) : -1;
+  const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
+  const selStart = keepFocus ? document.activeElement.selectionStart : null;
   root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div>${s.step === "search" ? '<div class="kbblur" aria-hidden="true"></div>' : ""}</div>`;
-  if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); return; }
-  const kept = keepFocus && root.querySelector(keepFocus);
+  const kept = keepFocus && document.getElementById(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
-  // The focused control is gone (Delete became Confirm, a button got disabled): focus the control now
-  // in its place, so focus stays inside the dialog.
-  else if (actIndex >= 0) { const all = root.querySelectorAll(FOCUSABLE); all[Math.min(actIndex, all.length - 1)]?.focus({ preventScroll: true }); }
+  else { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); }
 }
 
 export function sheetSearch(s) {
