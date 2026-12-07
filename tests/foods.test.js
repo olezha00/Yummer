@@ -67,6 +67,11 @@ test("matchesQuery finds a food whatever form of the word is typed", () => {
   assert.equal(has("Сыр гауда", "сырая"), false);
   assert.equal(has("Сыр гауда", "сыры"), true);
   assert.equal(has("Cookie", "cookies"), true);
+  assert.equal(has("Apple", "apples"), true);
+  assert.equal(has("Orange juice", "oranges"), true);
+  assert.equal(has("Olives", "olive"), true);
+  assert.equal(has("Огурцы маринованные", "огурец"), true);
+  assert.equal(has("Ogórki kiszone", "ogórek"), true);
   assert.equal(has("Помидор", "огурец"), false);
   assert.equal(has("Помидор", "помидоры огурцы"), false);
 });
@@ -77,4 +82,6 @@ test("generic foods use each name's own language, so German Beeren does not find
   assert.equal(find("Beeren").includes(beer), false);
   assert.equal(find("Biere").includes(beer), true);
   assert.ok(find("помидоры").length > 0);
+  const m = makeMatcher(norm("сыра")), cheese = genericFoods().find(f => f.search.includes("gouda"));
+  assert.equal(m(cheese.search, cheese), 2); // a word form ranks with matches as typed
 });
