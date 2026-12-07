@@ -110,7 +110,7 @@ export async function runOffSearch(translate = false) {
   if (!sheet || sheet.step !== "search") return;
   const q = (sheet.q || "").trim(); if (!q) return;
   if (sheet.offFor !== q) restoreOff(sheet);
-  if (sheet.offFor === q && sheet.offResults && !sheet.offErr && (!translate || sheet.offTranslated)) { renderSheet(); return; } // already searched this
+  if (sheet.offFor === q && sheet.offResults?.length && !sheet.offErr && (!translate || sheet.offTranslated)) { renderSheet(); return; } // already searched this
   if (!translate && sheet.offBusy && sheet.offBusyFor === q) return; // this search is already running
   const seq = ++offSeq;
   offCtl?.abort(); const ctl = offCtl = new AbortController();
@@ -119,12 +119,13 @@ export async function runOffSearch(translate = false) {
   const current = () => seq === offSeq && ui.sheet === sheet; // the same sheet, and no newer search
   try {
     const r = await offSearchLive(q, ctl.signal, translate);
-    if (seq === offSeq) offKept = { q, items: r.items, query: r.query, translated: translate, lang: I18N.lang }; // kept for Back even if the step changed
+    if (seq === offSeq && r.items.length) offKept = { q, items: r.items, query: r.query, translated: translate, lang: I18N.lang }; // kept for Back even if the step changed
     if (!current() || q !== (sheet.q || "").trim()) return; // the box holds another query by now
     Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: translate });
   } catch (e) {
     if (!current() || e?.code === "aborted" || q !== (sheet.q || "").trim()) return;
-    if (e?.code === "ai") { sheet.offBusy = false; return setStatus(e.message, true); } // results stay, the button too
+    // A failed translation or Polish search keeps the results already on screen, and the button too.
+    if (e?.code === "ai" || translate) { sheet.offBusy = false; return setStatus(e?.code === "ai" ? e.message : offErrorText(e), true); }
     Object.assign(sheet, { offErr: offErrorText(e), offErrCode: e?.code || "network", offResults: null, offFor: q });
   }
   sheet.offBusy = false; renderSheet();
