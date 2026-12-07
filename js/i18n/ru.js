@@ -151,6 +151,7 @@ export const ru = {
   "off.err.http": "Open Food Facts ответил ошибкой {status}. Попробуйте ещё раз.",
   "off.err.timeout": "Open Food Facts не ответил вовремя. Попробуйте ещё раз.",
   "off.err.generic": "Не удалось связаться с Open Food Facts. Проверьте интернет и попробуйте ещё раз.",
+  "off.err.translate": "Не удалось перевести запрос на польский. Попробуйте ещё раз.",
 
   "amount.unitsAria": "Единицы",
   "amount.grams": "Граммы",

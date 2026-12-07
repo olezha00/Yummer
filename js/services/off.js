@@ -80,19 +80,20 @@ export const legacySearchURL = q => "https://world.openfoodfacts.org/cgi/search.
 const toPolish = new Map();
 function remember(q, pl) { if (toPolish.size >= 50) toPolish.delete(toPolish.keys().next().value); toPolish.set(q, pl); }
 /** Whether a search for q could be translated to Polish by the AI (it costs an AI call). */
-export const canTranslate = q => !toPolish.has(q) && I18N.lang !== "pl" && /\p{L}/u.test(q) && !/[ąćęłńóśźż]/i.test(q) && AI.ready();
+export const canTranslate = q => I18N.lang !== "pl" && /\p{L}/u.test(q) && !/[ąćęłńóśźż]/i.test(q) && AI.ready();
 async function polishQuery(q, translate) {
+  if (!translate) return q;
   const cached = toPolish.get(q);
   if (cached) return cached;
-  if (!translate || I18N.lang === "pl" || !/\p{L}/u.test(q) || /[ąćęłńóśźż]/i.test(q) || !AI.ready()) return q;
+  if (I18N.lang === "pl" || !/\p{L}/u.test(q) || /[ąćęłńóśźż]/i.test(q) || !AI.ready()) return q;
   try {
     const pl = await AI.text("Translate this food search query into Polish as it would appear on a product label in a Polish shop. Keep brand names unchanged. Reply with the Polish words only, nothing else: " + q);
     if (pl) { const out = pl.trim().replace(/^["«„“]|["»”]$/g, "").slice(0, 80); remember(q, out); return out; }
   } catch (e) {
     // The person asked for the translation: say that it failed instead of quietly searching untranslated.
-    throw Object.assign(new Error(e?.message || tText("off.err.generic")), { code: "ai" });
+    throw Object.assign(new Error(e?.message || tText("off.err.translate")), { code: "ai" });
   }
-  throw Object.assign(new Error(tText("off.err.generic")), { code: "ai" });
+  throw Object.assign(new Error(tText("off.err.translate")), { code: "ai" });
 }
 /** Whether search should look in Open Food Facts by itself once typing pauses: 3+ characters with a letter,
  *  not a barcode (those go to the barcode lookup), and online. */

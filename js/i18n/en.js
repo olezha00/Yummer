@@ -150,6 +150,7 @@ export const en = {
   "off.err.http": "Open Food Facts returned error {status}. Please try again.",
   "off.err.timeout": "Open Food Facts didn't respond in time. Please try again.",
   "off.err.generic": "Couldn't reach Open Food Facts. Check your internet and try again.",
+  "off.err.translate": "Couldn't translate the search into Polish. Try again.",
 
   "amount.unitsAria": "Units",
   "amount.grams": "Grams",

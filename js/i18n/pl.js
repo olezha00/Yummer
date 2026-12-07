@@ -150,6 +150,7 @@ export const pl = {
   "off.err.http": "Open Food Facts zwrócił błąd {status}. Spróbuj ponownie.",
   "off.err.timeout": "Open Food Facts nie odpowiedział na czas. Spróbuj ponownie.",
   "off.err.generic": "Nie udało się połączyć z Open Food Facts. Sprawdź internet i spróbuj ponownie.",
+  "off.err.translate": "Nie udało się przetłumaczyć wyszukiwania na polski. Spróbuj ponownie.",
 
   "amount.unitsAria": "Jednostki",
   "amount.grams": "Gramy",
