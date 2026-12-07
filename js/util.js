@@ -22,3 +22,5 @@ export const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(
 export function blobToB64(blob) { return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.onerror = rej; fr.readAsDataURL(blob); }); }
 export const uid2 = () => (crypto.randomUUID ? crypto.randomUUID() : uidLocal());
 export function clean(o) { const out = {}; for (const [k, v] of Object.entries(o)) if (v !== undefined) out[k] = v; return out; }
+/* Pixels of the layout viewport hidden below the visible area (the on-screen keyboard on iOS). */
+export const keyboardInset = (layoutH, vvH, vvTop) => Math.max(0, Math.round((+layoutH || 0) - (+vvH || 0) - (+vvTop || 0)));

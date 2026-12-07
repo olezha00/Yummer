@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fm, r1, shift, scale, norm, dkey } from "../js/util.js";
+import { fm, r1, shift, scale, norm, dkey, keyboardInset } from "../js/util.js";
 
 test("fm rounds big numbers and keeps one decimal for small ones", () => {
   assert.equal(fm(123.6), "124");
@@ -17,3 +17,9 @@ test("scale converts per-100 g values to an amount", () => {
   assert.deepEqual(scale({ kcal: 200, protein: 10, fat: 5, carbs: 30 }, 150), { kcal: 300, protein: 15, fat: 7.5, carbs: 45 });
 });
 test("norm ignores case and Polish diacritics", () => assert.equal(norm("Twaróg ŁOWICZ"), "twarog lowicz"));
+test("keyboardInset measures the part of the screen under the keyboard", () => {
+  assert.equal(keyboardInset(800, 800, 0), 0);
+  assert.equal(keyboardInset(800, 460, 0), 340);
+  assert.equal(keyboardInset(800, 460, 120), 220);
+  assert.equal(keyboardInset(800, 900, 0), 0);
+});
