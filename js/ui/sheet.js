@@ -1,5 +1,5 @@
 import { GENERIC_COUNT, genericFoods, isOwnFood, makeMatcher, mealLabel, meals, ownFoodIds } from "../data/foods.js";
-import { I18N, t } from "../i18n.js";
+import { t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
@@ -275,10 +275,11 @@ export function offBlock(s, row) {
   if (!navigator.onLine) return `<p class="small muted" style="margin-top:14px">${t("off.offline")}</p>`;
   const q = (s.q || "").trim();
   let h = `<div style="margin-top:14px" class="stack">`;
-  if (q && !/^\d{8,14}$/.test(q)) h += `<button class="btn block" data-act="offSearch" ${s.offBusy ? "disabled" : ""}>${s.offBusy ? t("off.searching") : t("off.searchFor", { q }) + (I18N.lang !== "pl" && AI.ready() ? t("off.inPolish") : "")}</button>`;
-  if (s.offErr) h += `<div class="status err">${esc(s.offErr)}</div>`;
+  // Open Food Facts is searched by itself when typing pauses (actions.js scheduleOffSearch).
+  if (s.offBusy) h += `<p class="small muted" style="margin:0">${t("off.searching")}</p>`;
+  if (s.offErr && s.offFor === q) h += `<div class="status err">${esc(s.offErr)}</div>`;
   if (s.offResults && s.offFor === q) h += s.offResults.length ? `<p class="small muted" style="margin:0">Open Food Facts${s.offQuery && s.offQuery !== q ? t("off.resultsPolish", { q: s.offQuery }) : ""}</p><div class="results">${s.offResults.map(row).join("")}</div>` : `<p class="small muted" style="margin:0">${t("off.noResults")}</p>`;
-  if ((s.offResults && s.offFor === q) || s.offErr) h += aiFallback(s);
+  if (s.offFor === q && !s.offBusy && (s.offResults || s.offErr)) h += aiFallback(s);
   h += `<p class="small muted" style="margin:0">${offCredit()}</p></div>`;
   return h;
 }

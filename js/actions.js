@@ -4,7 +4,7 @@ import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
 import { AI, ITEMS_SCHEMA, estimateFood, readLabel, saveAISettings } from "./services/ai.js";
 import { checkDigitOk, decodeBarcode, startScanner, stopScanner } from "./services/barcode.js";
-import { offByBarcode, offComplete, offErrorText, offSearchLive } from "./services/off.js";
+import { offAutoSearch, offByBarcode, offComplete, offErrorText, offSearchLive } from "./services/off.js";
 import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
@@ -85,14 +85,31 @@ export function newProductForm(digits, why, partial) {
 
 
 /* ---------- Live search ---------- */
+/* Open Food Facts is searched by itself once typing pauses. Your own and generic foods show at once; the
+   network search waits for the pause, cancels a search for an older query, and keeps at least OFF_GAP
+   between searches (each one is two requests, and the search service limits how often it may be called). */
+const OFF_PAUSE = 900, OFF_GAP = 3000;
+let offTimer = 0, offSeq = 0, offCtl = null, offLast = 0;
+export function scheduleOffSearch() {
+  clearTimeout(offTimer);
+  const s = ui.sheet, q = (s?.q || "").trim();
+  if (!s || s.step !== "search" || !offAutoSearch(q, navigator.onLine) || (s.offFor === q && !s.offErr)) return;
+  offTimer = setTimeout(runOffSearch, Math.max(OFF_PAUSE, offLast + OFF_GAP - Date.now()));
+}
 export async function runOffSearch() {
+  clearTimeout(offTimer);
   if (!ui.sheet || ui.sheet.step !== "search") return;
   const q = (ui.sheet.q || "").trim(); if (!q) return;
+  const seq = ++offSeq;
+  offCtl?.abort(); const ctl = offCtl = new AbortController();
+  offLast = Date.now();
   ui.sheet.offBusy = true; ui.sheet.offErr = ""; renderSheet();
-  try { const r = await offSearchLive(q); if (!ui.sheet || ui.sheet.step !== "search") return; ui.sheet.offResults = r.items; ui.sheet.offQuery = r.query; ui.sheet.offFor = q; }
-  catch (e) { if (!ui.sheet) return; ui.sheet.offErr = offErrorText(e); }
+  const current = () => seq === offSeq && ui.sheet && ui.sheet.step === "search";
+  try { const r = await offSearchLive(q, ctl.signal); if (!current()) return; ui.sheet.offResults = r.items; ui.sheet.offQuery = r.query; ui.sheet.offFor = q; }
+  catch (e) { if (!current() || e?.code === "aborted") return; ui.sheet.offErr = offErrorText(e); ui.sheet.offResults = null; ui.sheet.offFor = q; }
   ui.sheet.offBusy = false; renderSheet();
 }
+
 
 /** No database has the product: ask the AI for typical values and open the food form so the person can check and save them. */
 export async function runAIEstimate() {
@@ -218,7 +235,7 @@ export function bindEvents() {
       case "close": closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
       case "back": if (ui.sheet.backTo) { openSheet(ui.sheet.backTo); break; }
-        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
+        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); break;
       case "pick": {
         const src = b.dataset.src, id = b.dataset.id;
         let f = src === "mine" ? S.foods.find(x => x.id === id) : src === "generic" ? genericFoods().find(x => x.id === id) : src === "off" ? (ui.sheet.offResults || []).find(x => x.id === id) : null;
@@ -285,7 +302,6 @@ export function bindEvents() {
       case "askDelKey": S.confirmKeyDel = true; render(); break;
       case "delKey": AI.keys[AI.provider] = null; S.confirmKeyDel = false; await saveAISettings(); render(); toast(tText("ai.keyDeleted")); break;
       case "provider": AI.provider = b.dataset.p; S.confirmKeyDel = false; await saveAISettings(); render(); break;
-      case "offSearch": runOffSearch(); break;
       case "labelPhoto": if (!AI.ready()) return setStatus(tText("ai.needKeyLabel"), true); pickPhoto("label"); break;
       case "labelIntoForm": ui.sheet.food = readFoodForm(); if (!AI.ready()) return setStatus(tText("ai.needKeyLabel"), true); pickPhoto("labelForm"); break;
       case "newFood": openSheet({ step: "food", meal: ui.sheet?.meal || null, food: { name: ui.sheet?.q || "" }, q0: ui.sheet?.q, recent0: ui.sheet?.recent }); break;
@@ -310,7 +326,7 @@ export function bindEvents() {
       }
       return;
     }
-    if (el.id === "q") { ui.sheet.q = el.value; ui.sheet.status = ""; renderSheet(); }
+    if (el.id === "q") { ui.sheet.q = el.value; ui.sheet.status = ""; renderSheet(); scheduleOffSearch(); }
     else if (el.id === "amt") {
       const v = parseFloat(String(el.value).replace(",", ".")) || 0;
       ui.sheet.grams = ui.sheet.unit === "srv" ? v * ui.sheet.food.serving : v;

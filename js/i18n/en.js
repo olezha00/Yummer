@@ -133,8 +133,6 @@ export const en = {
 
   "off.offline": "No internet: Open Food Facts search is unavailable.",
   "off.searching": "Searching Open Food Facts…",
-  "off.searchFor": "Search “{q}” in Open Food Facts",
-  "off.inPolish": " (in Polish)",
   "off.resultsPolish": " (in Polish: “{q}”)",
   "off.noResults": "Nothing found in Open Food Facts.",
   "off.aiNeedKey": "Not found? Add an AI key in Settings to estimate a product by its name or label.",

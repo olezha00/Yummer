@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { offToFood, offComplete, cleanQuery, offQuery, offLangs, mergeFoods, searchURL, legacySearchURL, HOME_COUNTRIES, EU_COUNTRIES } from "../js/services/off.js";
+import { offAutoSearch, offToFood, offComplete, cleanQuery, offQuery, offLangs, mergeFoods, searchURL, legacySearchURL, HOME_COUNTRIES, EU_COUNTRIES } from "../js/services/off.js";
 
 test("offToFood maps an Open Food Facts product", () => {
   const f = offToFood({ code: "5900820000233", product_name_pl: "Twarożek", brands: "Piątnica, Other",
@@ -59,4 +59,12 @@ test("mergeFoods keeps order, drops repeats and caps the list", () => {
 test("search URLs encode the query", () => {
   assert.match(searchURL('(a b) AND (countries_tags:"en:poland")', "en"), /q=\(a%20b\)%20AND%20\(countries_tags%3A%22en%3Apoland%22\)&/);
   assert.match(legacySearchURL("twaróg & co"), /search_terms=twar%C3%B3g%20co&tagtype_0=countries/);
+});
+
+test("offAutoSearch waits for 3+ characters with a letter, skips barcodes and offline", () => {
+  assert.equal(offAutoSearch("ser", true), true);
+  assert.equal(offAutoSearch("se", true), false);
+  assert.equal(offAutoSearch("123", true), false);
+  assert.equal(offAutoSearch("5900512300108", true), false);
+  assert.equal(offAutoSearch("ser", false), false);
 });

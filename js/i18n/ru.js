@@ -134,8 +134,6 @@ export const ru = {
 
   "off.offline": "Нет интернета: поиск в Open Food Facts недоступен.",
   "off.searching": "Ищем в Open Food Facts…",
-  "off.searchFor": "Искать «{q}» в Open Food Facts",
-  "off.inPolish": " (по-польски)",
   "off.resultsPolish": " (по-польски: «{q}»)",
   "off.noResults": "В Open Food Facts ничего не нашлось.",
   "off.aiNeedKey": "Не нашли? Добавьте ключ ИИ в «Настройках», чтобы оценить товар по названию или этикетке.",
