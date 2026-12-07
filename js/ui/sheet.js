@@ -1,4 +1,4 @@
-import { GENERIC_COUNT, genericFoods, isOwnFood, mealLabel, meals, ownFoodIds } from "../data/foods.js";
+import { GENERIC_COUNT, genericFoods, isOwnFood, makeMatcher, mealLabel, meals, ownFoodIds } from "../data/foods.js";
 import { I18N, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
@@ -125,10 +125,11 @@ export function sheetSearchBody(s) {
   const mine = S.foods.map(f => ({ ...f, source: "mine", own: isOwnFood(f) }));
   let results;
   if (q) {
-    const words = q.split(/\s+/).filter(Boolean);
-    const hit = f => { const n = f.search || norm(f.name + " " + (f.brand || "")); return words.every(w => n.includes(w)); };
-    const code = s.q.trim();
-    results = [...mine.filter(f => hit(f) || (f.barcode && f.barcode === code)), ...genericFoods().filter(hit)].slice(0, 30);
+    const match = makeMatcher(q), code = s.q.trim();
+    const score = f => (f.barcode && f.barcode === code) ? 2 : match(f.search || norm(f.name + " " + (f.brand || "")), f);
+    // Foods where every word matched as typed come first, then those found by another word form.
+    results = [...mine, ...genericFoods()].map(f => [f, score(f)]).filter(([, n]) => n > 0)
+      .sort((a, b) => b[1] - a[1]).slice(0, 30).map(([f]) => f);
   } else results = null;
   const tools = `<div class="tools">
     <button class="tool" data-act="scan">${ICON.scan}${t("search.scan")}</button>
