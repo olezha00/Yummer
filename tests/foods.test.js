@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isOwnFood, ownFoodIds } from "../js/data/foods.js";
+import { isOwnFood, matchesQuery, ownFoodIds, stem } from "../js/data/foods.js";
+import { norm } from "../js/util.js";
 
 test("products the user made are own; Open Food Facts and generic ones are not", () => {
   assert.equal(isOwnFood({ source: "custom" }), true);
@@ -13,4 +14,32 @@ test("ownFoodIds lists only own products", () => {
   const ids = ownFoodIds([{ id: "a", source: "custom" }, { id: "b", source: "off" }, { id: "c", source: "mine" }]);
   assert.deepEqual([...ids].sort(), ["a", "c"]);
   assert.equal(ids.has(undefined), false);
+});
+
+test("stem cuts word endings in all four languages", () => {
+  assert.equal(stem(norm("помидоры")), "помидор");
+  assert.equal(stem(norm("яблоки")), "яблок");
+  assert.equal(stem(norm("сыр")), "сыр");          // too short to cut
+  assert.equal(stem(norm("jabłka")), "jablk");
+  assert.equal(stem("tomatoes"), "tomato");
+  assert.equal(stem("tomaten"), "tomat");
+  assert.equal(stem("3.2%"), "3.2%");
+});
+test("matchesQuery finds a food whatever form of the word is typed", () => {
+  const has = (name, q) => matchesQuery(norm(name), norm(q));
+  assert.equal(has("Помидор", "Помидоры"), true);
+  assert.equal(has("Яблоко", "яблоки"), true);
+  assert.equal(has("Куриная грудка", "куриные грудки"), true);
+  assert.equal(has("Гречка отварная", "гречку"), true);
+  assert.equal(has("Jabłko", "jabłka"), true);
+  assert.equal(has("Pomidor", "pomidory"), true);
+  assert.equal(has("Tomato", "tomatoes"), true);
+  assert.equal(has("Tomate", "Tomaten"), true);
+  assert.equal(has("Banana", "bananas"), true);
+  assert.equal(has("Молоко 3.2%", "молоко 3.2%"), true);
+  assert.equal(has("Огурец", "огурцы"), true);
+  assert.equal(has("Яйцо куриное", "яйца"), true);
+  assert.equal(has("Ogórek", "ogórki"), true);
+  assert.equal(has("Помидор", "огурец"), false);
+  assert.equal(has("Помидор", "помидоры огурцы"), false);
 });

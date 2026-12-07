@@ -121,3 +121,31 @@ export const MEAL_KEYS = ["breakfast", "lunch", "dinner", "snacks"];
 export const meals = () => MEAL_KEYS.map(k => [k, tText("meal." + k)]);
 export const DEFAULT_GOALS = { kcal: 2200, protein: 140, fat: 70, carbs: 250 };
 export function mealLabel(k) { return MEAL_KEYS.includes(k) ? tText("meal." + k) : tText("meal.other"); }
+
+/* Search ignores word endings (plural, case, gender), so "помидоры" finds "Помидор", "jabłka" finds
+   "Jabłko" and "tomatoes" finds "Tomato". Text must already go through norm() (й→и, ё→е, ł→l, no accents).
+   The longest known ending is cut off while at least 3 letters stay; the rest is matched as a prefix. */
+const ENDINGS = [
+  // Russian
+  "иями", "ями", "ами", "ого", "его", "ому", "ему", "ыми", "ими", "иях", "ях", "ах", "ов", "ев", "еи", "ам", "ям", "ом", "ем",
+  "ои", "ою", "ые", "ие", "ая", "яя", "ое", "ее", "ую", "юю", "ых", "их", "ыи", "ии", "иа", "а", "я", "о", "е", "ы", "и", "у", "ю", "ь",
+  // Polish
+  "ami", "ach", "owie", "ow", "om", "ego", "emu", "ych", "ich", "ymi", "imi", "ie", "ia", "y", "i", "a", "e", "o", "u",
+  // English
+  "ies", "es", "s",
+  // German
+  "en", "er", "n",
+].sort((a, b) => b.length - a.length);
+export function stem(w) {
+  if (!/^\p{L}+$/u.test(w)) return w; // numbers, codes and "3.2%" stay as typed
+  for (const e of ENDINGS) if (w.length - e.length >= 3 && w.endsWith(e)) return w.slice(0, -e.length);
+  return w;
+}
+/* True when every word of a normalised query is found in the normalised text, in any word form. A stem of
+   5+ letters may also lose its last letter, for vowels that drop out: "огурцы" → "огур" finds "огурец". */
+export function matchesQuery(text, query) {
+  return query.split(/\s+/).filter(Boolean).every(w => {
+    const s = stem(w);
+    return text.includes(s) || (s !== w && s.length >= 5 && text.includes(s.slice(0, -1)));
+  });
+}
