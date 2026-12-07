@@ -105,6 +105,7 @@ export function genericFoods() {
     const li = NAME_INDEX[I18N.lang] ?? 1;
     cache = { lang: I18N.lang, list: ROWS.map(([names, kcal, protein, fat, carbs, serving], i) =>
       ({ id: "g" + i, name: names[li], search: norm(names.join(" ")), kcal, protein, fat, carbs, serving: serving || null, source: "generic" })) };
+    cache.list.forEach((f, i) => genericForms.set(f, ROWS[i][0].map((n, l) => ({ lang: LANGS[l], set: wordForms(norm(n), LANGS[l]) }))));
   }
   return cache.list;
 }
@@ -124,52 +125,72 @@ export function mealLabel(k) { return MEAL_KEYS.includes(k) ? tText("meal." + k)
 
 /* Search ignores word endings (plural, case, gender), so "помидоры" finds "Помидор", "jabłka" finds
    "Jabłko" and "tomatoes" finds "Tomato". Text must already go through norm() (й→и, ё→е, ł→l, no accents).
-   stem() cuts the longest known ending while at least 3 letters stay (4 for adjective endings, so that
-   "сырая" (raw) does not become "сыр" (cheese)). Stems are compared whole, never as prefixes. */
+   stem() cuts the longest ending of one language while at least 3 letters stay (4 for Russian adjective
+   endings, so that "сырая" (raw) does not become "сыр" (cheese)). Stems are compared whole, never as
+   prefixes. Generic foods compare each name with its own language's endings only, so German "Beeren"
+   does not meet English "beer". */
 const ADJ = ["ого", "его", "ому", "ему", "ыми", "ими", "ых", "их", "ые", "ие", "ая", "яя", "ое", "ее", "ую", "юю", "ыи", "ии", "ои"];
-const ENDINGS = [...new Set([
-  // Russian
-  ...ADJ, "иями", "ями", "ами", "иях", "ях", "ах", "ов", "ев", "еи", "ам", "ям", "ом", "ем", "ою", "иа",
-  "а", "я", "о", "е", "ы", "и", "у", "ю", "ь",
-  // Polish
-  "ami", "ach", "owie", "ow", "om", "ego", "emu", "ych", "ich", "ymi", "imi", "ie", "ia", "y", "i", "a", "e", "o", "u",
-  // English ("ies" becomes "y" in stem())
-  "es", "s",
-  // German
-  "en", "er", "n",
-])].sort((a, b) => b.length - a.length);
-export function stem(w) {
+const byLength = a => [...new Set(a)].sort((x, y) => y.length - x.length);
+const ENDINGS = {
+  ru: byLength([...ADJ, "иями", "ями", "ами", "иях", "ях", "ах", "ов", "ев", "еи", "ам", "ям", "ом", "ем", "ою", "иа",
+    "а", "я", "о", "е", "ы", "и", "у", "ю", "ь"]),
+  pl: byLength(["ami", "ach", "owie", "ow", "om", "ego", "emu", "ych", "ich", "ymi", "imi", "ie", "ia", "y", "i", "a", "e", "o", "u"]),
+  en: byLength(["es", "s"]), // "ies" becomes "y" in stem()
+  de: byLength(["en", "er", "n", "e"]),
+};
+const LANGS = ["ru", "en", "pl", "de"]; // the order of names in ROWS
+/** The stem of one normalised word in one language (or, with no language, in any language of its script). */
+export function stem(w, lang) {
   if (!/^\p{L}+$/u.test(w)) return w; // numbers, codes and "3.2%" stay as typed
-  if (/^[a-z]{3,}ies$/.test(w)) return w.slice(0, -3) + "y"; // berries → berry
-  for (const e of ENDINGS) if (w.length - e.length >= (ADJ.includes(e) ? 4 : 3) && w.endsWith(e)) return w.slice(0, -e.length);
+  const cyr = /^\p{Script=Cyrillic}+$/u.test(w);
+  if (lang ? lang === "ru" && !cyr : false) return w;
+  if (cyr) lang = "ru";
+  if ((!lang || lang === "en") && /^[a-z]{3,}ies$/.test(w)) return w.slice(0, -3) + "y"; // berries → berry
+  const list = lang ? ENDINGS[lang] : LATIN_ENDINGS;
+  for (const e of list) if (w.length - e.length >= (ADJ.includes(e) ? 4 : 3) && w.endsWith(e)) return w.slice(0, -e.length);
   return w;
 }
-/* The forms one word of a food name can be found by: itself, its stem, and, for a vowel that drops out
-   in other forms, the word without it (огурец → огурц, as in огурцы; ogórek → ogork, as in ogórki). */
-function forms(w) {
-  const f = [w, stem(w)];
+const LATIN_ENDINGS = byLength([...ENDINGS.pl, ...ENDINGS.en, ...ENDINGS.de]);
+/* The forms a word of a name can be found by: itself, its stem, the word with a vowel that drops out in
+   other forms removed (огурец → огурц, as in огурцы; ogórek → ogork, as in ogórki), and cookie → cooky. */
+function forms(w, lang) {
+  const f = [w, stem(w, lang)];
   if (w.length >= 5 && /(ец|ок|ек|ec|ok|ek)$/.test(w)) f.push(w.slice(0, -2) + w.slice(-1));
+  if (w.length >= 5 && w.endsWith("ie")) f.push(w.slice(0, -2) + "y");
   return f;
 }
-const keyCache = new Map(); // normalised food text → Set of the forms of its words
-const CACHE_MAX = 5000;
-function formsOf(text) {
-  let set = keyCache.get(text);
-  if (!set) {
-    if (keyCache.size >= CACHE_MAX) keyCache.delete(keyCache.keys().next().value); // drop the oldest only
-    set = new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).flatMap(forms));
-    keyCache.set(text, set);
-  }
-  return set;
+const wordForms = (text, lang) => new Set(text.split(/[^\p{L}\p{N}]+/u).filter(Boolean).flatMap(w => forms(w, lang)));
+/* Forms of each generic name in its own language, and of the user's own foods (language unknown). */
+const genericForms = new WeakMap();
+const ownForms = new Map(); // normalised text → Set; most recently used last
+const OWN_MAX = 5000;
+function formsFor(food, text) {
+  const g = genericForms.get(food);
+  if (g) return g;
+  let set = ownForms.get(text);
+  if (set) { ownForms.delete(text); ownForms.set(text, set); return [{ lang: null, set }]; }
+  if (ownForms.size >= OWN_MAX) ownForms.delete(ownForms.keys().next().value);
+  set = wordForms(text, null);
+  ownForms.set(text, set);
+  return [{ lang: null, set }];
 }
-/* A test for normalised text: every query word is found as typed anywhere in the text (as before, so
-   "brot" finds "Vollkornbrot"), or its stem equals a form of a word of the text ("помидоры" → "помидор"). */
+/* A scorer for foods: 2 when every query word is found as typed anywhere in the text (as before, so "brot"
+   finds "Vollkornbrot"), 1 when some words are only found in another form ("помидоры" → "помидор"), 0 when
+   a word is not found. `text` is the normalised search text of the food. */
 export function makeMatcher(query) {
-  const tests = query.split(/\s+/).filter(Boolean).map(w => {
+  const words = query.split(/\s+/).filter(Boolean).map(w => {
     const bare = w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, "");
-    const key = /^\p{L}+$/u.test(bare) ? stem(bare) : null;
-    return text => text.includes(w) || (bare && text.includes(bare)) || (key != null && formsOf(text).has(key));
+    const keys = /^\p{L}+$/u.test(bare) ? Object.fromEntries([null, ...LANGS].map(l => [l, stem(bare, l || undefined)])) : null;
+    return { w, bare, keys };
   });
-  return text => tests.every(f => f(text));
+  return (text, food) => {
+    let score = 2;
+    for (const { w, bare, keys } of words) {
+      if (text.includes(w) || (bare && text.includes(bare))) continue;
+      if (!keys || !formsFor(food, text).some(({ lang, set }) => set.has(keys[lang]))) return 0;
+      score = 1;
+    }
+    return score;
+  };
 }
-export const matchesQuery = (text, query) => makeMatcher(query)(text);
+export const matchesQuery = (text, query) => makeMatcher(query)(text) > 0;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isOwnFood, matchesQuery, ownFoodIds, stem } from "../js/data/foods.js";
+import { genericFoods, isOwnFood, makeMatcher, matchesQuery, ownFoodIds, stem } from "../js/data/foods.js";
 import { norm } from "../js/util.js";
 
 test("products the user made are own; Open Food Facts and generic ones are not", () => {
@@ -66,6 +66,15 @@ test("matchesQuery finds a food whatever form of the word is typed", () => {
   assert.equal(has("Frankfurters (Wiener)", "wine"), false);
   assert.equal(has("Сыр гауда", "сырая"), false);
   assert.equal(has("Сыр гауда", "сыры"), true);
+  assert.equal(has("Cookie", "cookies"), true);
   assert.equal(has("Помидор", "огурец"), false);
   assert.equal(has("Помидор", "помидоры огурцы"), false);
+});
+
+test("generic foods use each name's own language, so German Beeren does not find beer", () => {
+  const find = q => { const m = makeMatcher(norm(q)); return genericFoods().filter(f => m(f.search, f) > 0).map(f => f.id); };
+  const beer = genericFoods().find(f => f.search.includes("piwo")).id;
+  assert.equal(find("Beeren").includes(beer), false);
+  assert.equal(find("Biere").includes(beer), true);
+  assert.ok(find("помидоры").length > 0);
 });
