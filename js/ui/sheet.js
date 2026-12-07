@@ -101,10 +101,12 @@ export function renderSheet() {
   const body = s === shown && s.step === "search" ? document.getElementById("sbody") : null;
   if (body && document.getElementById("q")) {
     body.innerHTML = sheetSearchBody(s);
-    const st = document.getElementById("sstatus"); // in the sticky header, so messages from the add buttons stay in view
+    const st = document.getElementById("sstatus"); // in the search header, so messages from the add buttons stay in view
+    const fresh = st && s.status && st.textContent !== s.status;
     if (st) { st.textContent = s.status || ""; st.className = "status" + (s.err ? " err" : ""); }
-    const head = document.getElementById("shead");
-    if (s.status && head) head.classList.add("pinned"); // bring a new message into view
+    const head = document.getElementById("shead"), panel = head?.closest(".panel");
+    // Bring a new message into view, only if the header has scrolled away (not on later renders).
+    if (fresh && head && panel && panel.scrollTop > head.offsetTop) head.classList.add("pinned");
     return;
   }
   const fresh = s !== shown;
@@ -276,7 +278,7 @@ export function offBlock(s, row) {
   const q = (s.q || "").trim();
   let h = `<div style="margin-top:14px" class="stack">`;
   // Open Food Facts is searched by itself when typing pauses (actions.js scheduleOffSearch).
-  if (s.offBusy) h += `<p class="small muted" style="margin:0">${t("off.searching")}</p>`;
+  if (s.offBusy && s.offBusyFor === q) h += `<p class="small muted" style="margin:0">${t("off.searching")}</p>`;
   if (s.offErr && s.offFor === q && !s.offBusy) h += `<div class="status err">${esc(s.offErr)}</div><button class="btn block" data-act="offRetry">${t("off.retry")}</button>`;
   if (s.offResults && s.offFor === q) h += s.offResults.length ? `<p class="small muted" style="margin:0">Open Food Facts${s.offQuery && s.offQuery !== q ? t("off.resultsPolish", { q: s.offQuery }) : ""}</p><div class="results">${s.offResults.map(row).join("")}</div>` : `<p class="small muted" style="margin:0">${t("off.noResults")}</p>`;
   // Translating the query to Polish costs an AI call, so it is offered, never done by itself.

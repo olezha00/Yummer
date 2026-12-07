@@ -91,7 +91,7 @@ export function newProductForm(digits, why, partial) {
 const OFF_PAUSE = 900, OFF_GAP = 3000;
 let offTimer = 0, offSeq = 0, offCtl = null, offLast = 0;
 let offKept = null; // the last results, so going Back to search or reopening it does not search again
-const restoreOff = s => { const k = offKept; if (k && k.q === (s.q || "").trim()) Object.assign(s, { offResults: k.items, offQuery: k.query, offFor: k.q, offErr: "", offTranslated: k.translated }); };
+const restoreOff = s => { const k = offKept; if (k && k.q === (s.q || "").trim() && k.lang === I18N.lang) Object.assign(s, { offResults: k.items, offQuery: k.query, offFor: k.q, offErr: "", offTranslated: k.translated }); };
 export function scheduleOffSearch() {
   clearTimeout(offTimer);
   const s = ui.sheet, q = (s?.q || "").trim();
@@ -110,12 +110,12 @@ export async function runOffSearch(translate = false) {
   const seq = ++offSeq;
   offCtl?.abort(); const ctl = offCtl = new AbortController();
   offLast = Date.now();
-  sheet.offBusy = true; sheet.offErr = ""; renderSheet();
+  sheet.offBusy = true; sheet.offBusyFor = q; sheet.offErr = ""; renderSheet();
   const current = () => seq === offSeq && ui.sheet === sheet; // the same sheet, and no newer search
   try {
     const r = await offSearchLive(q, ctl.signal, translate);
+    if (seq === offSeq) offKept = { q, items: r.items, query: r.query, translated: translate, lang: I18N.lang }; // kept for Back even if the step changed
     if (!current()) return;
-    offKept = { q, items: r.items, query: r.query, translated: translate };
     Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: translate });
   } catch (e) {
     if (!current() || e?.code === "aborted") return;
