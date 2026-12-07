@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fm, r1, shift, scale, norm, dkey, keyboardInset, panelBlocks } from "../js/util.js";
+import { fm, r1, shift, scale, norm, dkey, keepsKeyboard, keyboardInset, panelBlocks } from "../js/util.js";
 
 test("fm rounds big numbers and keeps one decimal for small ones", () => {
   assert.equal(fm(123.6), "124");
@@ -29,4 +29,18 @@ test("panelBlocks stops drags a scroll box cannot take", () => {
   assert.equal(panelBlocks(0, 1000, 500, -10), false);  // at the top, pushing up
   assert.equal(panelBlocks(500, 1000, 500, -10), true); // at the bottom, pushing up
   assert.equal(panelBlocks(250, 1000, 500, 10), false); // in the middle
+});
+test("keepsKeyboard tells text fields from other taps", () => {
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "search" }), true);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "number" }), true);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "" }), true);
+  assert.equal(keepsKeyboard({ tagName: "TEXTAREA" }), true);
+  assert.equal(keepsKeyboard({ tagName: "DIV", isContentEditable: true }), true);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "text", readOnly: true }), false);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "text", disabled: true }), false);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "date" }), false);
+  assert.equal(keepsKeyboard({ tagName: "INPUT", type: "checkbox" }), false);
+  assert.equal(keepsKeyboard({ tagName: "SELECT" }), false);
+  assert.equal(keepsKeyboard({ tagName: "BUTTON", type: "submit" }), false);
+  assert.equal(keepsKeyboard(null), false);
 });
