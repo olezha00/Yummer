@@ -3,7 +3,7 @@ import { I18N, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
+import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
@@ -98,7 +98,14 @@ export function renderSheet() {
   // Same search sheet already on screen: replace only what is below the search box. Rebuilding the
   // input on every keystroke resets the keyboard's predictive text and the list's scroll position.
   const body = s === shown && s.step === "search" ? document.getElementById("sbody") : null;
-  if (body && document.getElementById("q")) { body.innerHTML = sheetSearchBody(s); return; }
+  if (body && document.getElementById("q")) {
+    body.innerHTML = sheetSearchBody(s);
+    const st = document.getElementById("sstatus"); // in the sticky header, so messages from the add buttons stay in view
+    if (st) { st.textContent = s.status || ""; st.className = "status" + (s.err ? " err" : ""); }
+    const head = document.getElementById("shead");
+    if (s.status && head) { head.classList.remove("away"); head.inert = false; } // bring a new message into view
+    return;
+  }
   const fresh = s !== shown;
   shown = s; trackKeyboard(true);
   if (s.step === "search") inner = sheetSearch(s);
@@ -112,12 +119,38 @@ export function renderSheet() {
   const kept = keepFocus && document.getElementById(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); } // a closed keyboard stays closed
+  if (s.step === "search") watchSearchHead(root);
 }
 
 export function sheetSearch(s) {
   return `<h3>${t("search.add", { meal: mealLabel(s.meal) })}${closeBtn()}</h3>
+    <div class="shead" id="shead">
     <input type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocorrect="on" spellcheck="true" enterkeyhint="search" data-autofocus>
+    <div class="tools">
+    <button class="tool" data-act="scan">${ICON.scan}${t("search.scan")}</button>
+    <button class="tool" data-act="labelPhoto">${ICON.label}${t("search.labelPhoto")}</button>
+    <button class="tool" data-act="toAI">${ICON.ai}${t("search.describe")}</button></div>
+    <div class="status ${s.err ? "err" : ""}" id="sstatus">${esc(s.status || "")}</div></div>
     <div id="sbody">${sheetSearchBody(s)}</div>`;
+}
+
+/* The search box and the three add buttons stick to the top of the search sheet. They slide away while
+   the list scrolls down and come back as soon as it scrolls up, so they can be used anywhere in the list. */
+function watchSearchHead(root) {
+  const panel = root.querySelector(".sheet.tall .panel"), head = root.querySelector("#shead");
+  if (!panel || !head) return;
+  const start = head.offsetTop;
+  let state = { shown: true, anchor: panel.scrollTop }, height = head.offsetHeight;
+  panel.addEventListener("scroll", () => {
+    // Clamp, so the rubber-band bounce at either end does not count as a scroll.
+    const y = Math.max(0, Math.min(panel.scrollTop, panel.scrollHeight - panel.clientHeight));
+    const was = !head.classList.contains("away"); // a status message may have brought it back
+    if (was) height = head.offsetHeight;          // a status line can make it taller
+    state = headState({ shown: was, anchor: was === state.shown ? state.anchor : y }, y, start, height);
+    if (!state.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
+    head.classList.toggle("away", !state.shown);
+    head.inert = !state.shown; // hidden controls are not reachable by keyboard or screen reader
+  }, { passive: true });
 }
 
 export function sheetSearchBody(s) {
@@ -131,10 +164,6 @@ export function sheetSearchBody(s) {
     results = [...mine, ...genericFoods()].map(f => [f, score(f)]).filter(([, n]) => n > 0)
       .sort((a, b) => b[1] - a[1]).slice(0, 30).map(([f]) => f);
   } else results = null;
-  const tools = `<div class="tools">
-    <button class="tool" data-act="scan">${ICON.scan}${t("search.scan")}</button>
-    <button class="tool" data-act="labelPhoto">${ICON.label}${t("search.labelPhoto")}</button>
-    <button class="tool" data-act="toAI">${ICON.ai}${t("search.describe")}</button></div>`;
   let list = "";
   const row = f => `<button class="item" data-act="pick" data-src="${esc(f.source)}" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}</span>${f.own ? ownTag() : f.source === "generic" ? `<span class="tag">${t("search.tagGeneric")}</span>` : f.source === "recent" ? `<span class="tag">${t("search.tagRecent")}</span>` : f.source === "off" ? '<span class="tag">OFF</span>' : ""}</div>
     <div class="sub num">${f.brand ? esc(f.brand) + " · " : ""}${t("search.per100", { kcal: Math.round(f.kcal) })} · ${dots(f)}</div></div></button>`;
@@ -142,7 +171,7 @@ export function sheetSearchBody(s) {
     `<div class="empty">${t("search.nothing", { q: s.q })} <button class="btn" data-act="newFood" style="padding:4px 10px">${t("search.createFood")}</button></div>`;
   else if (s.recent?.length) { const own = ownFoodIds(S.foods); list = `<p class="small muted" style="margin:4px 0">${t("search.recent")}</p><div class="results">${s.recent.map(e => row({ id: "r:" + e.name, name: e.name, ...e.per100, source: "recent", own: own.has(e.foodId) })).join("")}</div>`; }
   else list = `<p class="small muted">${t("search.intro", { n: GENERIC_COUNT })}</p>`;
-  return `${tools}<div class="status ${s.err ? "err" : ""}" id="sstatus">${esc(s.status || "")}</div>${list}
+  return `${list}
     ${offBlock(s, row)}`;
 }
 
