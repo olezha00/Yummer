@@ -8,7 +8,7 @@ import { offByBarcode, offComplete, offErrorText, offSearchLive } from "./servic
 import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
-import { clearToast, render, toast } from "./ui/views.js";
+import { clearToast, foodsBody, render, toast, watchFoodsHead } from "./ui/views.js";
 import { $, r1, scale, shift, today } from "./util.js";
 
 /* ---------- Photos (barcode or label) ---------- */
@@ -301,9 +301,11 @@ export function bindEvents() {
     }
   });
 
+  watchFoodsHead();
   document.addEventListener("input", ev => {
     const el = ev.target;
     if (!ui.sheet) {
+      if (el.id === "fq") { S.foodsQ = el.value; const body = $("#fbody"); if (body) body.innerHTML = foodsBody(); return; }
       if (el.id && el.id.startsWith("g-")) {
         const n = id => +($("#" + id)?.value || 0);
         const calc = $("#g-calc"); if (calc) calc.textContent = Math.round(n("g-protein") * 4 + n("g-fat") * 9 + n("g-carbs") * 4) + " " + tText("unit.kcal");
@@ -324,6 +326,7 @@ export function bindEvents() {
   });
   document.addEventListener("keydown", ev => {
     if (ev.key === "Escape" && ui.sheet) closeSheet();
+    if (ev.key === "Enter" && ev.target.id === "fq") { ev.preventDefault(); ev.target.blur(); } // results are already shown: just close the keyboard
     if (ev.key === "Enter" && ui.sheet?.step === "search" && ev.target.id === "q") {
       const v = ev.target.value.trim(); ev.preventDefault(); ev.target.blur(); if (/^\d{8,14}$/.test(v)) handleCode(v); else if (v && navigator.onLine) runOffSearch();
     }

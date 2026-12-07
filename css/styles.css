@@ -187,3 +187,9 @@ html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
 
 /* Possible duplicates shown in the food form */
 .matches { background: var(--accent-soft); border-radius: var(--r); padding: 10px; }
+
+/* My foods: the search box and Create food stick just below the top bar; .away slides them up behind it
+   while the list scrolls down (watchFoodsHead in js/ui/views.js). */
+.fhead { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--top-h, 58px)); z-index: 4; background: var(--bg); display: grid; gap: 8px; padding-bottom: 12px; transition: transform .2s ease; }
+.fhead.away { transform: translateY(calc(-100% - var(--top-h, 58px))); }
+@media (prefers-reduced-motion: reduce) { .fhead { transition: none; } }

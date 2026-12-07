@@ -1,9 +1,9 @@
-import { DEFAULT_GOALS, isOwnFood, meals, ownFoodIds } from "../data/foods.js";
+import { DEFAULT_GOALS, isOwnFood, meals, ownFoodIds, searchFoods } from "../data/foods.js";
 import { deviceLang, DICTS, I18N, LANGS, raw, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { APP_VERSION } from "../services/updates.js";
 import { S } from "../state.js";
-import { $, dateLabel, esc, fm } from "../util.js";
+import { $, dateLabel, esc, fm, headState } from "../util.js";
 
 /* ---------- Rendering ---------- */
 export function totals(list) { return list.reduce((sum, e) => ({ kcal: sum.kcal + (+e.kcal || 0), protein: sum.protein + (+e.protein || 0), fat: sum.fat + (+e.fat || 0), carbs: sum.carbs + (+e.carbs || 0) }), { kcal: 0, protein: 0, fat: 0, carbs: 0 }); }
@@ -50,14 +50,42 @@ export function viewDiary() {
 }
 
 export function viewFoods() {
-  const foods = [...S.foods].sort((a, b) => a.name.localeCompare(b.name));
+  // The search box and Create food stick under the top bar; watchFoodsHead() slides them away while the
+  // list scrolls down and brings them back on scroll up. Typing redraws only #fbody (foodsBody).
   let h = `<div class="section-title">${t("foods.title")}</div><p class="muted small">${t("foods.intro")}</p>`;
-  h += `<button class="btn primary block" data-act="newFood" style="margin-bottom:12px">${t("foods.create")}</button>`;
-  if (!foods.length) return h + `<div class="card empty">${t("foods.empty")}</div>`;
-  h += `<div class="list">`;
-  for (const f of foods) h += `<button class="item" data-act="editFood" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</span>${isOwnFood(f) ? ownTag() : ""}</div>
-    <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button>`;
-  return h + `</div>`;
+  if (!S.foods.length) return h + `<button class="btn primary block" data-act="newFood" style="margin-bottom:12px">${t("foods.create")}</button><div class="card empty">${t("foods.empty")}</div>`;
+  h += `<div class="fhead" id="fhead">
+    <input type="search" id="fq" placeholder="${t("foods.search")}" aria-label="${t("foods.search")}" value="${esc(S.foodsQ)}" autocorrect="on" spellcheck="true" enterkeyhint="search">
+    <button class="btn primary block" data-act="newFood">${t("foods.create")}</button></div>`;
+  return h + `<div id="fbody">${foodsBody()}</div>`;
+}
+
+export function foodsBody() {
+  const sorted = [...S.foods].sort((a, b) => a.name.localeCompare(b.name));
+  const foods = searchFoods(sorted, S.foodsQ);
+  if (!foods.length) return `<div class="card empty">${t("foods.nothing", { q: S.foodsQ.trim() })}</div>`;
+  return `<div class="list">${foods.map(f => `<button class="item" data-act="editFood" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</span>${isOwnFood(f) ? ownTag() : ""}</div>
+    <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button>`).join("")}</div>`;
+}
+
+/* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (same rule as
+   the Add food sheet, headState in util.js). One window listener; it finds the current #fhead each time,
+   since render() rebuilds it. Scrolls while a sheet locks the page (and the jump back when it closes) are skipped. */
+let foodsHead = { shown: true, anchor: 0 };
+export function watchFoodsHead() {
+  window.addEventListener("scroll", () => {
+    const head = document.getElementById("fhead");
+    if (!head || document.documentElement.classList.contains("sheet-open")) return;
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    const y = Math.max(0, Math.min(window.scrollY, max)); // ignore the rubber-band bounce at either end
+    const prev = head.previousElementSibling, stick = parseFloat(getComputedStyle(head).top) || 0;
+    const start = prev ? prev.getBoundingClientRect().bottom + window.scrollY - stick : 0; // scroll where the head starts to stick
+    const was = !head.classList.contains("away"); // a redraw brings it back
+    foodsHead = headState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, start, head.offsetHeight);
+    if (!foodsHead.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
+    head.classList.toggle("away", !foodsHead.shown);
+    head.inert = !foodsHead.shown;
+  }, { passive: true });
 }
 
 export function viewSettings() {
@@ -121,7 +149,9 @@ export function render() {
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
   const active = document.activeElement?.id;
   app.innerHTML = head + body + `<div id="toast" class="toast${S.toastErr ? " err" : ""}" role="status">${toastHTML()}</div>`;
-  if (active && S.tab === "settings") { const el = document.getElementById(active); if (el) el.focus(); }
+  if (active && (S.tab === "settings" || active === "fq")) { const el = document.getElementById(active); if (el) el.focus(); }
+  const top = app.querySelector("header.top"); // the My foods head sticks just below the top bar
+  if (top) document.documentElement.style.setProperty("--top-h", top.offsetHeight + "px");
   renderTabs();
 }
 export function renderTabs() {

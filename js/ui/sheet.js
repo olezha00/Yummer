@@ -1,4 +1,4 @@
-import { GENERIC_COUNT, genericFoods, isOwnFood, makeMatcher, mealLabel, meals, ownFoodIds } from "../data/foods.js";
+import { GENERIC_COUNT, genericFoods, isOwnFood, mealLabel, meals, ownFoodIds, searchFoods } from "../data/foods.js";
 import { I18N, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
@@ -158,11 +158,8 @@ export function sheetSearchBody(s) {
   const mine = S.foods.map(f => ({ ...f, source: "mine", own: isOwnFood(f) }));
   let results;
   if (q) {
-    const match = makeMatcher(q), code = s.q.trim();
-    const score = f => (f.barcode && f.barcode === code) ? 2 : match(f.search || norm(f.name + " " + (f.brand || "")), f);
     // Foods where every word matched as typed come first, then those found by another word form.
-    results = [...mine, ...genericFoods()].map(f => [f, score(f)]).filter(([, n]) => n > 0)
-      .sort((a, b) => b[1] - a[1]).slice(0, 30).map(([f]) => f);
+    results = searchFoods([...mine, ...genericFoods()], s.q).slice(0, 30);
   } else results = null;
   let list = "";
   const row = f => `<button class="item" data-act="pick" data-src="${esc(f.source)}" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}</span>${f.own ? ownTag() : f.source === "generic" ? `<span class="tag">${t("search.tagGeneric")}</span>` : f.source === "recent" ? `<span class="tag">${t("search.tagRecent")}</span>` : f.source === "off" ? '<span class="tag">OFF</span>' : ""}</div>

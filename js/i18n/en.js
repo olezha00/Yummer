@@ -56,6 +56,8 @@ export const en = {
   "foods.title": "My foods",
   "foods.intro": "Foods you created or photographed. Values per 100 g.",
   "foods.create": "Create food",
+  "foods.search": "Search my foods",
+  "foods.nothing": "Nothing in My foods matches “{q}”.",
   "foods.empty": "No saved foods yet. Create a food or photograph a label and it will appear here.",
 
   "goals.title": "Daily goals",
