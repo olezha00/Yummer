@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fm, r1, shift, scale, norm, dkey, headState, keepsKeyboard, keyboardInset, panelBlocks } from "../js/util.js";
+import { fm, r1, shift, scale, norm, dkey, headState, keepsKeyboard, keyboardInset, panelBlocks, pickedDate } from "../js/util.js";
 
 test("fm rounds big numbers and keeps one decimal for small ones", () => {
   assert.equal(fm(123.6), "124");
@@ -52,4 +52,14 @@ test("headState hides the search header on scroll down and shows it on scroll up
   assert.equal(run([200, 220, 218, 216, 214, 212, 210]), true); // slow scroll up shows again
   assert.equal(run([200, 220, 218]), false);              // a 2px wobble changes nothing
   assert.equal(run([200, 220, 400, 100]), true);          // back near the top
+});
+test("pickedDate accepts real calendar dates only", () => {
+  assert.equal(pickedDate("2026-02-28"), "2026-02-28");
+  assert.equal(pickedDate("2024-02-29"), "2024-02-29");
+  assert.equal(pickedDate("2026-02-30"), null);
+  assert.equal(pickedDate(""), null);
+  assert.equal(pickedDate(undefined), null);
+  assert.equal(pickedDate("2026-1-05"), null);
+  assert.equal(pickedDate("0001-01-01"), null);
+  assert.equal(pickedDate("2026-12-07<x>"), null);
 });

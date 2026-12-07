@@ -22,6 +22,7 @@ export function macroBar(label, key, tot, g, color) {
     <div class="bar"><i style="width:${pct}%;background:var(${color})"></i></div></div>`;
 }
 /** Trash can icon for the swipe Delete button; the button carries the accessible label. */
+const CAL = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`;
 const TRASH = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>`;
 /** Small «own» label for products the user made themselves. */
 export const ownTag = () => `<span class="tag">${t("search.tagOwn")}</span>`;
@@ -117,7 +118,8 @@ export function render() {
   const app = $("#app");
   const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" ? `<div class="datenav">
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}</div>
-    <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button></div>` : ""}</header>`;
+    <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
+    <label class="cal" title="${t("day.pick")}">${CAL}<input id="datePick" type="date" value="${esc(S.date)}" aria-label="${t("day.pick")}"></label></div>` : ""}</header>`;
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
   const active = document.activeElement?.id;
   app.innerHTML = head + body + `<div id="toast" class="toast${S.toastErr ? " err" : ""}" role="status">${toastHTML()}</div>`;
