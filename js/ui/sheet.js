@@ -12,7 +12,7 @@ let shown = null; // the sheet object currently on screen
 
 /* With the keyboard open, iOS keeps the layout viewport full height, so a sheet fixed to the bottom
    sits partly under the keyboard. Forms are lifted above it (--kb). The search sheet stays put: its list
-   runs on behind the keyboard, blurred at the keyboard's edge (.kbblur). */
+   runs on behind the keyboard. */
 function fitToKeyboard() {
   const vv = window.visualViewport, st = document.documentElement.style;
   if (!vv) return;
@@ -26,7 +26,6 @@ function fitToKeyboard() {
   // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
   const short = open && vv.height < 0.45 * document.documentElement.clientHeight;
   document.documentElement.classList.toggle("kb-short", short);
-  document.documentElement.classList.toggle("kb-open", open && !short);
 }
 /* iOS hands a drag that the sheet cannot take (at the top or bottom of the list, or outside it) to the
    page, which then pans under the keyboard and swallows the next swipes until it settles. Keep every
@@ -80,7 +79,7 @@ function trackKeyboard(on) {
   // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
   if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
   else {
-    html.classList.remove("sheet-open", "kb-open", "kb-short");
+    html.classList.remove("sheet-open", "kb-short");
     for (const v of ["--kb", "--vvh", "--vvtop", "--lock-y"]) html.style.removeProperty(v);
     window.scrollTo(0, lockedY);
   }
@@ -109,7 +108,7 @@ export function renderSheet() {
   else if (s.step === "editEntry") inner = sheetAmount(s);
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
   const selStart = keepFocus ? document.activeElement.selectionStart : null;
-  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div>${s.step === "search" ? '<div class="kbblur" aria-hidden="true"></div>' : ""}</div>`;
+  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div></div>`;
   const kept = keepFocus && document.getElementById(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); } // a closed keyboard stays closed
