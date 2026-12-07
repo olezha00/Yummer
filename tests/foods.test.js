@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { genericFoods, isOwnFood, makeMatcher, matchesQuery, ownFoodIds, stem } from "../js/data/foods.js";
+import { genericFoods, isOwnFood, makeMatcher, matchesQuery, ownFoodIds, searchFoods, stem } from "../js/data/foods.js";
 import { norm } from "../js/util.js";
 
 test("products the user made are own; Open Food Facts and generic ones are not", () => {
@@ -84,4 +84,21 @@ test("generic foods use each name's own language, so German Beeren does not find
   assert.ok(find("помидоры").length > 0);
   const m = makeMatcher(norm("сыра")), cheese = genericFoods().find(f => f.search.includes("gouda"));
   assert.equal(m(cheese.search, cheese), 2); // a word form ranks with matches as typed
+});
+
+test("searchFoods filters My foods by any word form and keeps the list order among equals", () => {
+  const foods = [
+    { id: "a", name: "Творог 5%", brand: "Простоквашино" },
+    { id: "b", name: "Сыр гауда" },
+    { id: "c", name: "Творожок" },
+    { id: "d", name: "Skyr", barcode: "4601234567890" },
+  ];
+  const ids = q => searchFoods(foods, q).map(f => f.id);
+  assert.deepEqual(ids(""), ["a", "b", "c", "d"]);
+  assert.deepEqual(ids("  "), ["a", "b", "c", "d"]);
+  assert.ok(ids("творога").includes("a"));
+  assert.deepEqual(ids("сыра"), ["b"]);
+  assert.deepEqual(ids("простоквашино"), ["a"]);
+  assert.deepEqual(ids("4601234567890"), ["d"]);
+  assert.deepEqual(ids("нет такого"), []);
 });

@@ -1,4 +1,4 @@
-import { DEFAULT_GOALS, genericFoods, mealLabel } from "./data/foods.js";
+import { DEFAULT_GOALS, genericFoods, mealLabel, searchFoods } from "./data/foods.js";
 import { I18N, setLang, tText } from "./i18n.js";
 import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
@@ -8,8 +8,8 @@ import { hasTranslation, offAutoSearch, offByBarcode, offComplete, offErrorText,
 import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
-import { clearToast, render, toast } from "./ui/views.js";
-import { $, r1, scale, shift, today } from "./util.js";
+import { clearToast, foodsBody, measureFoodsHead, render, toast, watchFoodsHead } from "./ui/views.js";
+import { $, pickedDate, r1, scale, shift, today } from "./util.js";
 
 /* ---------- Photos (barcode or label) ---------- */
 export let camPurpose = null;
@@ -250,11 +250,12 @@ export function bindEvents() {
   });
 
   document.addEventListener("click", async ev => {
+    if (ev.target.id === "datePick" && !matchMedia("(pointer: coarse)").matches) { try { ev.target.showPicker?.(); } catch { /* not allowed here; the browser's own input still works */ } return; }
     const b = ev.target.closest("[data-act]");
     if (!b) return;
     const act = b.dataset.act;
     switch (act) {
-      case "tab": S.tab = b.dataset.tab; render(); window.scrollTo(0, 0); break;
+      case "tab": S.tab = b.dataset.tab; S.foodsQ = ""; render(); window.scrollTo(0, 0); break;
       case "day": S.date = shift(S.date, +b.dataset.d); render(); watchDay(); break;
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
@@ -343,9 +344,11 @@ export function bindEvents() {
     }
   });
 
+  watchFoodsHead();
   document.addEventListener("input", ev => {
     const el = ev.target;
     if (!ui.sheet) {
+      if (el.id === "fq") { S.foodsQ = el.value; const body = $("#fbody"); if (body) { body.innerHTML = foodsBody(); measureFoodsHead(); } return; }
       if (el.id && el.id.startsWith("g-")) {
         const n = id => +($("#" + id)?.value || 0);
         const calc = $("#g-calc"); if (calc) calc.textContent = Math.round(n("g-protein") * 4 + n("g-fat") * 9 + n("g-carbs") * 4) + " " + tText("unit.kcal");
@@ -362,10 +365,12 @@ export function bindEvents() {
   });
   document.addEventListener("change", async ev => {
     if (ui.sheet && ev.target.id === "mealSel") ui.sheet.meal = ev.target.value;
+    if (ev.target.id === "datePick") { const k = pickedDate(ev.target.value); if (k && k !== S.date) { S.date = k; render(); watchDay(); } else ev.target.value = S.date; return; }
     if (ev.target.id === "langSel") { setLang(ev.target.value); applyStaticText(); await IDB.put("kv", I18N.choice, "lang"); render(); }
   });
   document.addEventListener("keydown", ev => {
     if (ev.key === "Escape" && ui.sheet) { cancelOffSearch(); closeSheet(); }
+    if (ev.key === "Enter" && ev.target.id === "fq") { ev.preventDefault(); ev.target.blur(); } // results are already shown: just close the keyboard
     if (ev.key === "Enter" && ui.sheet?.step === "search" && ev.target.id === "q") {
       const v = ev.target.value.trim(); ev.preventDefault(); ev.target.blur(); if (/^\d{8,14}$/.test(v)) handleCode(v); else if (v && navigator.onLine) runOffSearch();
     }
@@ -393,8 +398,9 @@ export function bindEvents() {
       const f = readFoodForm();
       if (!f.name || [f.kcal, f.protein, f.fat, f.carbs].some(x => x == null)) { ui.sheet.food = f; return setStatus(tText("food.fillAll"), true); }
       if (f.barcode && !ui.sheet.id && S.foods.some(x => x.barcode === f.barcode)) { ui.sheet.food = f; ui.sheet.matches = findMatches(f, S.foods); return setStatus(tText("food.duplicateBarcode"), true); }
-      const meal = ui.sheet.meal, id = ui.sheet.id, back = ui.sheet.backTo;
+      const meal = ui.sheet.meal, id = ui.sheet.id, back = ui.sheet.backTo, q0 = S.foodsQ;
       try {
+        if (S.foodsQ && !searchFoods([f], S.foodsQ).length) S.foodsQ = ""; // so My foods still shows the saved food
         if (id) {
           await Data.updateFood(id, f);
           if (meal && back) { openSheet(amountSheet({ ...(S.foods.find(x => x.id === id) || f), id, source: "mine" }, meal, back)); toast(tText("food.saved")); return; }
@@ -403,7 +409,7 @@ export function bindEvents() {
         const newId = await Data.addFood({ ...f, source: "custom" });
         if (meal) openSheet(amountSheet({ ...f, id: newId, source: "mine" }, meal, back));
         else { closeSheet(); toast(tText("food.saved")); }
-      } catch (e) { setStatus(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); }
+      } catch (e) { if (S.foodsQ !== q0) { S.foodsQ = q0; render(); } setStatus(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); }
     }
   });
 

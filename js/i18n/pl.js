@@ -26,6 +26,7 @@ export const pl = {
   "day.tomorrow": "Jutro",
   "day.prev": "Poprzedni dzień",
   "day.next": "Następny dzień",
+  "day.pick": "Wybierz datę",
 
   "tab.diary": "Dziennik",
   "tab.foods": "Moje produkty",
@@ -56,6 +57,8 @@ export const pl = {
   "foods.title": "Moje produkty",
   "foods.intro": "Produkty utworzone przez Ciebie lub odczytane ze zdjęcia. Wartości na 100 g.",
   "foods.create": "Utwórz produkt",
+  "foods.search": "Szukaj w moich produktach",
+  "foods.nothing": "Brak wyników dla „{q}” w Moich produktach.",
   "foods.empty": "Nie masz jeszcze zapisanych produktów. Utwórz produkt lub sfotografuj etykietę, a pojawi się tutaj.",
 
   "goals.title": "Cele dzienne",

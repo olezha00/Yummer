@@ -1,9 +1,9 @@
-import { DEFAULT_GOALS, isOwnFood, meals, ownFoodIds } from "../data/foods.js";
+import { DEFAULT_GOALS, isOwnFood, meals, ownFoodIds, searchFoods } from "../data/foods.js";
 import { deviceLang, DICTS, I18N, LANGS, raw, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { APP_VERSION } from "../services/updates.js";
 import { S } from "../state.js";
-import { $, dateLabel, esc, fm } from "../util.js";
+import { $, dateLabel, esc, fm, headState, keyboardInset } from "../util.js";
 
 /* ---------- Rendering ---------- */
 export function totals(list) { return list.reduce((sum, e) => ({ kcal: sum.kcal + (+e.kcal || 0), protein: sum.protein + (+e.protein || 0), fat: sum.fat + (+e.fat || 0), carbs: sum.carbs + (+e.carbs || 0) }), { kcal: 0, protein: 0, fat: 0, carbs: 0 }); }
@@ -23,6 +23,8 @@ export function macroBar(label, key, tot, g, color) {
 }
 /** Trash can icon for the swipe Delete button; the button carries the accessible label. */
 const TRASH = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>`;
+/** Calendar icon for the date picker in the Diary header. */
+const CAL = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`;
 /** Small «own» label for products the user made themselves. */
 export const ownTag = () => `<span class="tag">${t("search.tagOwn")}</span>`;
 /** One macro value with a colored round badge holding its first letter; screen readers hear the full name. */
@@ -50,14 +52,65 @@ export function viewDiary() {
 }
 
 export function viewFoods() {
-  const foods = [...S.foods].sort((a, b) => a.name.localeCompare(b.name));
+  // The search box and Create food stick under the top bar; watchFoodsHead() slides them away while the
+  // list scrolls down and brings them back on scroll up. Typing redraws only #fbody (foodsBody).
   let h = `<div class="section-title">${t("foods.title")}</div><p class="muted small">${t("foods.intro")}</p>`;
-  h += `<button class="btn primary block" data-act="newFood" style="margin-bottom:12px">${t("foods.create")}</button>`;
-  if (!foods.length) return h + `<div class="card empty">${t("foods.empty")}</div>`;
-  h += `<div class="list">`;
-  for (const f of foods) h += `<button class="item" data-act="editFood" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</span>${isOwnFood(f) ? ownTag() : ""}</div>
-    <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button>`;
-  return h + `</div>`;
+  if (!S.foods.length) return h + `<button class="btn primary block" data-act="newFood" style="margin-bottom:12px">${t("foods.create")}</button><div class="card empty">${t("foods.empty")}</div>`;
+  h += `<div class="fhead" id="fhead">
+    <input type="search" id="fq" placeholder="${t("foods.search")}" aria-label="${t("foods.search")}" value="${esc(S.foodsQ)}" autocorrect="on" spellcheck="true" enterkeyhint="search">
+    <button class="btn primary block" data-act="newFood">${t("foods.create")}</button></div>`;
+  return h + `<div id="fbody">${foodsBody()}</div>`;
+}
+
+export function foodsBody() {
+  const sorted = [...S.foods].sort((a, b) => a.name.localeCompare(b.name));
+  const foods = searchFoods(sorted, S.foodsQ);
+  if (!foods.length) return `<div class="card empty">${t("foods.nothing", { q: S.foodsQ.trim() })}</div>`;
+  return `<div class="list">${foods.map(f => `<button class="item" data-act="editFood" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</span>${isOwnFood(f) ? ownTag() : ""}</div>
+    <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button>`).join("")}</div>`;
+}
+
+/* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (same rule as
+   the Add food sheet, headState in util.js). One window listener; it finds the current #fhead each time,
+   since render() rebuilds it. Layout is measured in measureFoodsHead(), so a scroll only reads scrollY.
+   Scrolls while a sheet locks the page, and the jump back when it closes, do not count. */
+let foodsHead = { shown: true, anchor: 0 }, headStart = 0, headHeight = 0, maxY = 0, afterLock = false;
+export function measureFoodsHead() {
+  const html = document.documentElement, head = document.getElementById("fhead"), top = document.querySelector("#app header.top");
+  if (!head || !top || html.classList.contains("sheet-open")) return;
+  html.style.setProperty("--top-h", top.offsetHeight + "px"); // the head sticks just below the top bar
+  const prev = head.previousElementSibling, stick = parseFloat(getComputedStyle(head).top) || 0;
+  headStart = prev ? prev.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(prev).marginBottom) || 0) + window.scrollY - stick : 0; // scroll where the head starts to stick
+  html.style.setProperty("--fhead-start", headStart + "px"); // keeps it in place while a sheet locks the page
+  headHeight = head.offsetHeight;
+  maxY = html.scrollHeight - window.innerHeight;
+}
+export function watchFoodsHead() {
+  window.addEventListener("scroll", () => {
+    const head = document.getElementById("fhead");
+    if (!head) { afterLock = false; return; }
+    if (document.documentElement.classList.contains("sheet-open")) { afterLock = true; return; }
+    const y = Math.max(0, Math.min(window.scrollY, maxY)); // ignore the rubber-band bounce at either end
+    // While the on-screen keyboard is open for the box, iOS scrolls the page to fit it: that must not hide the box.
+    const vv = window.visualViewport;
+    if (document.activeElement?.id === "fq" && vv && keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop) > 80) { foodsHead.anchor = y; return; }
+    if (afterLock) { afterLock = false; measureFoodsHead(); foodsHead = { shown: !head.classList.contains("away"), anchor: y }; return; } // the page put back where it was
+    const was = !head.classList.contains("away"); // a redraw brings it back
+    foodsHead = headState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, headStart, headHeight);
+    if (!foodsHead.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
+    head.classList.toggle("away", !foodsHead.shown);
+    head.inert = !foodsHead.shown;
+  }, { passive: true });
+  // The top bar and the list change size with fonts, text size and rotation.
+  window.addEventListener("resize", measureFoodsHead);
+  // Saves made in a sheet redraw the list while the page is locked, so measure again once the sheet closes.
+  let locked = false;
+  new MutationObserver(() => {
+    const now = document.documentElement.classList.contains("sheet-open");
+    if (locked && !now) measureFoodsHead();
+    locked = now;
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  document.fonts?.ready.then(measureFoodsHead);
 }
 
 export function viewSettings() {
@@ -114,14 +167,22 @@ export function viewGoals() {
 }
 
 export function render() {
-  const app = $("#app");
+  const app = $("#app"), active = document.activeElement?.id;
+  // Typing in My foods search: redraw only the list, since a new input would close the iOS keyboard.
+  const fq = active === "fq" && S.tab === "foods" && S.mode !== "loading" && S.foods.length ? document.getElementById("fq") : null;
+  const fbody = fq && fq.value === S.foodsQ ? document.getElementById("fbody") : null; // a cleared search redraws all
+  if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); renderTabs(); return; }
   const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" ? `<div class="datenav">
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}</div>
-    <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button></div>` : ""}</header>`;
+    <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
+    <label class="cal" title="${t("day.pick")}">${CAL}<input id="datePick" type="date" value="${esc(S.date)}" aria-label="${t("day.pick")}"></label></div>` : ""}</header>`;
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
-  const active = document.activeElement?.id;
   app.innerHTML = head + body + `<div id="toast" class="toast${S.toastErr ? " err" : ""}" role="status">${toastHTML()}</div>`;
-  if (active && S.tab === "settings") { const el = document.getElementById(active); if (el) el.focus(); }
+  if (active && (S.tab === "settings" || (active === "datePick" && !matchMedia("(pointer: coarse)").matches))) {
+    const el = document.getElementById(active);
+    if (el) el.focus();
+  }
+  measureFoodsHead();
   renderTabs();
 }
 export function renderTabs() {

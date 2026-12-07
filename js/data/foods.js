@@ -207,3 +207,13 @@ export function makeMatcher(query) {
   };
 }
 export const matchesQuery = (text, query) => makeMatcher(query)(text) > 0;
+
+/* Foods that match a search typed as q, best first: a barcode typed in full or every word matched as typed
+   (score 2), then those found by another word form (score 1). Ties keep the order of the input list. */
+export function searchFoods(foods, q) {
+  const query = norm(q);
+  if (!query) return [...foods];
+  const match = makeMatcher(query), code = String(q).trim();
+  const score = f => (f.barcode && f.barcode === code) ? 2 : match(f.search || norm(f.name + " " + (f.brand || "")), f);
+  return foods.map(f => [f, score(f)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).map(([f]) => f);
+}

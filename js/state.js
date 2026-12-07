@@ -5,6 +5,7 @@ import { today } from "./util.js";
 export const S = {
   mode: "loading", // loading | db | local | error
   tab: "diary",
+  foodsQ: "", // the search typed in My foods
   date: today(),
   goals: { ...DEFAULT_GOALS },
   foods: [],
