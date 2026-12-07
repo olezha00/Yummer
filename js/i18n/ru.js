@@ -27,6 +27,7 @@ export const ru = {
   "day.tomorrow": "Завтра",
   "day.prev": "Предыдущий день",
   "day.next": "Следующий день",
+  "day.pick": "Выбрать дату",
 
   "tab.diary": "Дневник",
   "tab.foods": "Мои продукты",
