@@ -4,7 +4,7 @@ import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
 import { AI, ITEMS_SCHEMA, estimateFood, readLabel, saveAISettings } from "./services/ai.js";
 import { checkDigitOk, decodeBarcode, startScanner, stopScanner } from "./services/barcode.js";
-import { offAutoSearch, offByBarcode, offComplete, offErrorText, offSearchLive } from "./services/off.js";
+import { hasTranslation, offAutoSearch, offByBarcode, offComplete, offErrorText, offSearchLive } from "./services/off.js";
 import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
@@ -90,7 +90,7 @@ export function newProductForm(digits, why, partial) {
    between searches (each one is two requests, and the search service limits how often it may be called). */
 const OFF_PAUSE = 900, OFF_GAP = 3000;
 let offTimer = 0, offSeq = 0, offCtl = null, offLast = 0;
-let offKept = null; // the last results, so going Back to search or reopening it does not search again
+let offKept = null; // the last results (even none), so going Back to search or reopening it does not search again
 const restoreOff = s => { const k = offKept; if (k && k.q === (s.q || "").trim() && k.lang === I18N.lang) Object.assign(s, { offResults: k.items, offQuery: k.query, offFor: k.q, offErr: "", offTranslated: k.translated }); };
 export function scheduleOffSearch() {
   clearTimeout(offTimer);
@@ -118,10 +118,11 @@ export async function runOffSearch(translate = false) {
   sheet.offBusy = true; sheet.offBusyFor = q; sheet.offErr = ""; renderSheet();
   const current = () => seq === offSeq && ui.sheet === sheet; // the same sheet, and no newer search
   try {
-    const r = await offSearchLive(q, ctl.signal, translate);
-    if (seq === offSeq && r.items.length) offKept = { q, items: r.items, query: r.query, translated: translate, lang: I18N.lang }; // kept for Back even if the step changed
+    const polish = translate || hasTranslation(q); // a saved translation is used, so the results are the Polish ones
+    const r = await offSearchLive(q, ctl.signal, polish);
+    if (seq === offSeq) offKept = { q, items: r.items, query: r.query, translated: polish, lang: I18N.lang }; // kept for Back even if the step changed
     if (!current() || q !== (sheet.q || "").trim()) return; // the box holds another query by now
-    Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: translate });
+    Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: polish });
   } catch (e) {
     if (!current() || e?.code === "aborted" || q !== (sheet.q || "").trim()) return;
     // A failed translation or Polish search keeps the results already on screen, and the button too.

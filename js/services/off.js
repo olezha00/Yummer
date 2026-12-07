@@ -80,12 +80,13 @@ export const legacySearchURL = q => "https://world.openfoodfacts.org/cgi/search.
 const toPolish = new Map();
 function remember(q, pl) { if (toPolish.size >= 50) toPolish.delete(toPolish.keys().next().value); toPolish.set(q, pl); }
 /** Whether a search for q could be translated to Polish by the AI (it costs an AI call). */
+/** Whether q was put into Polish before, so a search for it uses the translation. */
+export const hasTranslation = q => toPolish.has(q);
 export const canTranslate = q => I18N.lang !== "pl" && /\p{L}/u.test(q) && !/[ąćęłńóśźż]/i.test(q) && AI.ready();
 async function polishQuery(q, translate) {
-  if (!translate) return q;
   const cached = toPolish.get(q);
-  if (cached) return cached;
-  if (I18N.lang === "pl" || !/\p{L}/u.test(q) || /[ąćęłńóśźż]/i.test(q) || !AI.ready()) return q;
+  if (cached) return cached; // translated before: reused by the automatic search too, at no AI cost
+  if (!translate || I18N.lang === "pl" || !/\p{L}/u.test(q) || /[ąćęłńóśźż]/i.test(q) || !AI.ready()) return q;
   try {
     const pl = await AI.text("Translate this food search query into Polish as it would appear on a product label in a Polish shop. Keep brand names unchanged. Reply with the Polish words only, nothing else: " + q);
     if (pl) { const out = pl.trim().replace(/^["«„“]|["»”]$/g, "").slice(0, 80); remember(q, out); return out; }

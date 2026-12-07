@@ -107,7 +107,7 @@ export function renderSheet() {
     const fresh = st && s.status && head0 && (st.textContent !== s.status || head0.dataset.seq !== String(s.statusSeq || 0));
     if (head0) head0.dataset.seq = String(s.statusSeq || 0);
     if (st) { st.textContent = s.status || ""; st.className = "status" + (s.err ? " err" : ""); }
-    const head = document.getElementById("shead"), panel = head?.closest(".panel");
+    const head = head0, panel = head?.closest(".panel");
     // Bring a new message into view, only if the header has scrolled away (not on later renders).
     if (fresh && head && panel && head.getBoundingClientRect().top < panel.getBoundingClientRect().top) head.classList.add("pinned");
     return;
