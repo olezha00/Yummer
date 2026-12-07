@@ -24,3 +24,5 @@ export const uid2 = () => (crypto.randomUUID ? crypto.randomUUID() : uidLocal())
 export function clean(o) { const out = {}; for (const [k, v] of Object.entries(o)) if (v !== undefined) out[k] = v; return out; }
 /* Pixels of the layout viewport hidden below the visible area (the on-screen keyboard on iOS). */
 export const keyboardInset = (layoutH, vvH, vvTop) => Math.max(0, Math.round((+layoutH || 0) - (+vvH || 0) - (+vvTop || 0)));
+/* True when a scroll box cannot move further for a finger drag of dy px (dy > 0 drags down, towards the top of the list). */
+export const panelBlocks = (top, height, client, dy) => height <= client + 1 || (dy > 0 && top <= 0) || (dy < 0 && top + client >= height - 1);

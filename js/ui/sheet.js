@@ -3,7 +3,7 @@ import { I18N, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, keyboardInset, norm, r1, scale } from "../util.js";
+import { $, esc, fm, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
@@ -19,6 +19,18 @@ function fitToKeyboard() {
   st.setProperty("--kb", keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop) + "px");
   st.setProperty("--vvh", vv.height + "px");
 }
+/* iOS hands a drag that the sheet cannot take (at the top or bottom of the list, or outside it) to the
+   page, which then pans under the keyboard and swallows the next swipes until it settles. Keep every
+   drag inside the sheet: cancel only the ones the panel itself cannot scroll. */
+let touchY = 0;
+function touchStart(ev) { touchY = ev.touches[0]?.clientY ?? 0; }
+function touchMove(ev) {
+  if (ev.touches.length !== 1) return;
+  const y = ev.touches[0].clientY, panel = ev.target.closest?.(".sheet .panel");
+  const dy = y - touchY; touchY = y;
+  if (panel && !panelBlocks(panel.scrollTop, panel.scrollHeight, panel.clientHeight, dy)) return;
+  if (ev.cancelable) ev.preventDefault();
+}
 let tracking = false;
 function trackKeyboard(on) {
   const vv = window.visualViewport;
@@ -26,6 +38,7 @@ function trackKeyboard(on) {
   tracking = on;
   const f = on ? "addEventListener" : "removeEventListener";
   vv[f]("resize", fitToKeyboard); vv[f]("scroll", fitToKeyboard);
+  document[f]("touchstart", touchStart, { passive: true }); document[f]("touchmove", touchMove, { passive: false });
   document.documentElement.classList.toggle("sheet-open", on);
   if (on) fitToKeyboard();
   else { document.documentElement.style.removeProperty("--kb"); document.documentElement.style.removeProperty("--vvh"); }
@@ -53,7 +66,7 @@ export function renderSheet() {
   else if (s.step === "editEntry") inner = sheetAmount(s);
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
   const selStart = keepFocus ? document.activeElement.selectionStart : null;
-  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div></div>`;
+  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div></div>`;
   if (keepFocus) { const el = document.getElementById(keepFocus); if (el) { el.focus(); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch {} } }
   else { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); }
 }
