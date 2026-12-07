@@ -198,4 +198,4 @@ html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
 .fhead.away { transform: translateY(calc(-100% - var(--top-h, 58px))); }
 @media (prefers-reduced-motion: reduce) { .fhead { transition: none; } }
 /* A sheet fixes the body at -lock-y, which ends sticky: hold the head where it was stuck (as header.top above). */
-html.sheet-open .fhead { position: relative; top: max(0px, calc(var(--lock-y, 0px) - var(--fhead-start, 0px))); }
+html.sheet-open .fhead { position: relative; top: max(0px, calc(var(--lock-y, 0px) - var(--fhead-start, 0px) - env(safe-area-inset-top, 0px))); }
