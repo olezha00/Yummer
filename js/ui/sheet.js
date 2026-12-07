@@ -19,8 +19,9 @@ function fitToKeyboard() {
   const kb = keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop);
   st.setProperty("--kb", kb + "px");
   st.setProperty("--vvh", vv.height + "px");
+  st.setProperty("--vvtop", Math.max(0, vv.offsetTop) + "px");
   const a = document.activeElement; // pinch-zoom also shrinks the visual viewport: only a focused field means a keyboard
-  const open = kb > 80 && !!a?.closest?.(".sheet") && keepsKeyboard(a);
+  const open = kb > 80 && Math.abs((vv.scale || 1) - 1) < 0.01 && !!a?.closest?.(".sheet") && keepsKeyboard(a);
   // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
   const short = open && vv.height < 0.45 * document.documentElement.clientHeight;
   document.documentElement.classList.toggle("kb-short", short);
@@ -29,7 +30,7 @@ function fitToKeyboard() {
 /* iOS hands a drag that the sheet cannot take (at the top or bottom of the list, or outside it) to the
    page, which then pans under the keyboard and swallows the next swipes until it settles. Keep every
    drag inside the sheet: cancel only the ones the panel itself cannot scroll. */
-let touchY = 0, startY = 0, onField = false, startScroll = 0, inSheet = false;
+let touchY = 0, startY = 0, onField = false, startScroll = 0, inSheet = false, tapTarget = null;
 const SCROLL_SLOP = 10; // px a finger moves before it counts as a scroll, not a tap
 // iOS keeps the keyboard up when you tap outside a field. In a sheet, a tap on empty space or text, or
 // the start of a scroll, puts it away; tapping the field brings it back. Taps on buttons keep it, so
@@ -39,18 +40,24 @@ function hideKeyboard() {
   if (a && a !== document.body && a.closest?.(".sheet") && keepsKeyboard(a)) a.blur();
 }
 function touchStart(ev) {
-  if (ev.touches.length !== 1) { inSheet = false; return; } // a pinch never closes the keyboard, even after a finger lifts
+  if (ev.touches.length !== 1) { inSheet = false; tapTarget = null; return; } // a pinch never closes the keyboard
   touchY = startY = ev.touches[0]?.clientY ?? 0;
   const el = ev.target;
   inSheet = !!el.closest?.(".sheet");
   onField = keepsKeyboard(el);
   startScroll = el.closest?.(".sheet .panel")?.scrollTop ?? 0;
-  if (inSheet && !onField && !el.closest("button, a, label, [data-act]")) hideKeyboard();
+  tapTarget = inSheet && !onField && !el.closest("button, a, label, [data-act]") ? el : null;
+}
+// A one-finger tap on empty space or text in the sheet closes the keyboard when the finger lifts.
+function touchEnd(ev) {
+  if (tapTarget && ev.touches.length === 0 && Math.abs(touchY - startY) <= SCROLL_SLOP) hideKeyboard();
+  tapTarget = null;
 }
 function touchMove(ev) {
   if (ev.touches.length !== 1) return;
   const y = ev.touches[0].clientY, panel = ev.target.closest?.(".sheet .panel");
   const dy = y - touchY; touchY = y;
+  if (Math.abs(y - startY) > SCROLL_SLOP) tapTarget = null;
   // A drag from a field may be moving the caret: it closes the keyboard only once the list really scrolls.
   if (inSheet && (onField ? panel && Math.abs(panel.scrollTop - startScroll) > SCROLL_SLOP : Math.abs(y - startY) > SCROLL_SLOP)) hideKeyboard();
   if (panel && !panelBlocks(panel.scrollTop, panel.scrollHeight, panel.clientHeight, dy)) return;
@@ -64,15 +71,18 @@ function trackKeyboard(on) {
   const f = on ? "addEventListener" : "removeEventListener";
   vv[f]("resize", fitToKeyboard); vv[f]("scroll", fitToKeyboard);
   document[f]("touchstart", touchStart, { passive: true }); document[f]("touchmove", touchMove, { passive: false });
+  document[f]("touchend", touchEnd, { passive: true });
+  document[f]("focusin", fitToKeyboard); document[f]("focusout", fitToKeyboard);
   const html = document.documentElement;
   // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
   if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
   else {
     html.classList.remove("sheet-open", "kb-open", "kb-short");
-    for (const v of ["--kb", "--vvh", "--lock-y"]) html.style.removeProperty(v);
+    for (const v of ["--kb", "--vvh", "--vvtop", "--lock-y"]) html.style.removeProperty(v);
     window.scrollTo(0, lockedY);
   }
 }
+const FOCUSABLE = ".sheet button:not([disabled]), .sheet input:not([disabled]), .sheet select:not([disabled]), .sheet textarea:not([disabled]), .sheet a[href]";
 // A selector that finds the same control after a re-render: its id, or its data-act and data-* values.
 function focusKey(el) {
   if (el.id) return "#" + CSS.escape(el.id);
@@ -104,13 +114,14 @@ export function renderSheet() {
   const act = document.activeElement && root.contains(document.activeElement) ? document.activeElement : null;
   const keepFocus = act ? focusKey(act) : null;
   const selStart = act && keepsKeyboard(act) ? act.selectionStart : null;
-  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab" tabindex="-1"></div>${inner}</div>${s.step === "search" ? '<div class="kbblur" aria-hidden="true"></div>' : ""}</div>`;
+  const actIndex = act ? [...root.querySelectorAll(FOCUSABLE)].indexOf(act) : -1;
+  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div>${s.step === "search" ? '<div class="kbblur" aria-hidden="true"></div>' : ""}</div>`;
   if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); return; }
   const kept = keepFocus && root.querySelector(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
-  // The focused control is gone (Delete became Confirm, a button got disabled): keep focus in the dialog.
-  // The grab bar holds no buttons, so Safari never focuses it on a tap in place of a button.
-  else if (act) root.querySelector(".grab")?.focus({ preventScroll: true });
+  // The focused control is gone (Delete became Confirm, a button got disabled): focus the control now
+  // in its place, so focus stays inside the dialog.
+  else if (actIndex >= 0) { const all = root.querySelectorAll(FOCUSABLE); all[Math.min(actIndex, all.length - 1)]?.focus({ preventScroll: true }); }
 }
 
 export function sheetSearch(s) {

@@ -127,12 +127,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .sheet { position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); z-index: 21; display: flex; justify-content: center; }
 .sheet .panel { background: var(--surface); width: 100%; max-width: 560px; max-height: min(88vh, calc(var(--vvh, 100vh) - 12px)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 20px 20px 0 0; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 /* Search keeps one height while results change, so the search box (and its caret) never moves. */
-.sheet.tall { bottom: 0; }
+.sheet.tall { bottom: 0; transform: translateY(var(--vvtop, 0px)); } /* follows the visible area if iOS pans it */
 .sheet.tall .panel { height: min(88vh, calc(100vh - 12px)); height: min(88vh, calc(100dvh - 12px)); max-height: none; }
-html.kb-short .sheet.tall { bottom: var(--kb, 0px); }
+html.kb-short .sheet.tall { bottom: var(--kb, 0px); transform: none; }
 html.kb-short .sheet.tall .panel { height: calc(var(--vvh, 100vh) - 12px); }
 /* Over the search list where the keyboard starts: the list goes on behind the keyboard, softened here. */
-.kbblur { display: none; position: absolute; left: 0; right: 0; max-width: 560px; margin: 0 auto; bottom: var(--kb, 0px); height: 56px; pointer-events: none;
+.kbblur { display: none; position: absolute; left: 0; right: 0; max-width: 560px; margin: 0 auto; bottom: calc(var(--kb, 0px) + var(--vvtop, 0px)); height: 56px; pointer-events: none;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); background: linear-gradient(to bottom, transparent, var(--surface));
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 60%); mask-image: linear-gradient(to bottom, transparent, #000 60%); }
 html.kb-open .kbblur { display: block; }
@@ -140,7 +140,6 @@ html.kb-open .kbblur { display: block; }
 html.sheet-open { overflow: hidden; }
 html.sheet-open body { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) - var(--lock-y, 0px)); overflow: hidden; }
 html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
-.sheet .grab:focus { outline: none; }
 .sheet .grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 10px; }
 .sheet h3 { font-family: var(--display); font-size: 20px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .sheet h3 button { border: 0; background: var(--sunk); border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: 16px; }
