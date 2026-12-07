@@ -149,6 +149,8 @@ function watchSearchHead(root) {
     const y = Math.max(0, Math.min(panel.scrollTop, panel.scrollHeight - panel.clientHeight));
     const was = head.classList.contains("pinned"); // a status message may have pinned it
     state = headState({ pinned: was, anchor: was === state.pinned ? state.anchor : y }, y, start);
+    const a = document.activeElement; // typing in the pinned box: iOS may nudge the scroll, keep it in place
+    if (was && head.contains(a) && keepsKeyboard(a)) state = { pinned: true, anchor: y };
     head.classList.toggle("pinned", state.pinned);
     // Once it has scrolled out of view, nobody should type into it unseen.
     if (!state.pinned && y > start + head.offsetHeight && head.contains(document.activeElement)) document.activeElement.blur();

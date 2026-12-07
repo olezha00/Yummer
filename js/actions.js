@@ -96,6 +96,8 @@ export function scheduleOffSearch() {
   clearTimeout(offTimer);
   const s = ui.sheet, q = (s?.q || "").trim();
   if (!s || s.step !== "search") return;
+  if (s.offBusy && s.offBusyFor === q) return; // already searching this
+  if (s.offBusy) { offSeq++; offCtl?.abort(); s.offBusy = false; } // the query changed: drop the old search
   if (s.offFor !== q) restoreOff(s);
   if (!offAutoSearch(q, navigator.onLine) || (s.offFor === q && !s.offErr)) return;
   offTimer = setTimeout(() => runOffSearch(), Math.max(OFF_PAUSE, offLast + OFF_GAP - Date.now()));
@@ -115,10 +117,10 @@ export async function runOffSearch(translate = false) {
   try {
     const r = await offSearchLive(q, ctl.signal, translate);
     if (seq === offSeq) offKept = { q, items: r.items, query: r.query, translated: translate, lang: I18N.lang }; // kept for Back even if the step changed
-    if (!current()) return;
+    if (!current() || q !== (sheet.q || "").trim()) return; // the box holds another query by now
     Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: translate });
   } catch (e) {
-    if (!current() || e?.code === "aborted") return;
+    if (!current() || e?.code === "aborted" || q !== (sheet.q || "").trim()) return;
     Object.assign(sheet, { offErr: offErrorText(e), offResults: null, offFor: q });
   }
   sheet.offBusy = false; renderSheet();
@@ -251,7 +253,7 @@ export function bindEvents() {
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
       case "back": if (ui.sheet.backTo) { openSheet(ui.sheet.backTo); break; }
-        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); break;
+        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); renderSheet(); break;
       case "pick": {
         const src = b.dataset.src, id = b.dataset.id;
         let f = src === "mine" ? S.foods.find(x => x.id === id) : src === "generic" ? genericFoods().find(x => x.id === id) : src === "off" ? (ui.sheet.offResults || []).find(x => x.id === id) : null;
@@ -344,7 +346,7 @@ export function bindEvents() {
       }
       return;
     }
-    if (el.id === "q") { ui.sheet.q = el.value; ui.sheet.status = ""; renderSheet(); scheduleOffSearch(); }
+    if (el.id === "q") { ui.sheet.q = el.value; ui.sheet.status = ""; scheduleOffSearch(); renderSheet(); } // schedule first: it may restore kept results
     else if (el.id === "amt") {
       const v = parseFloat(String(el.value).replace(",", ".")) || 0;
       ui.sheet.grams = ui.sheet.unit === "srv" ? v * ui.sheet.food.serving : v;
@@ -405,6 +407,6 @@ export function bindEvents() {
     try { const r = await Data.importAll(JSON.parse(await f.text())); const st = $("#bkStatus"); if (st) { st.className = "status"; st.textContent = tText("backup.restored", { entries: r.entries, foods: r.foods }) + (r.skipped ? " " + tText("backup.skipped", { n: r.skipped }) : ""); } }
     catch (e) { const st = $("#bkStatus"); if (st) { st.className = "status err"; st.textContent = e.message || tText("backup.readFailed"); } }
   });
-  window.addEventListener("online", () => { if (ui.sheet && ui.sheet.step === "search") { renderSheet(); scheduleOffSearch(); } });
+  window.addEventListener("online", () => { if (ui.sheet && ui.sheet.step === "search") { scheduleOffSearch(); renderSheet(); } });
   window.addEventListener("offline", () => { if (ui.sheet && ui.sheet.step === "search") renderSheet(); });
 }
