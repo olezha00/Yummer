@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fm, r1, shift, scale, norm, dkey, keyboardInset, panelBlocks } from "../js/util.js";
+import { fm, r1, shift, scale, norm, dkey, keepsKeyboard, keyboardInset, panelBlocks } from "../js/util.js";
 
 test("fm rounds big numbers and keeps one decimal for small ones", () => {
   assert.equal(fm(123.6), "124");
@@ -29,4 +29,12 @@ test("panelBlocks stops drags a scroll box cannot take", () => {
   assert.equal(panelBlocks(0, 1000, 500, -10), false);  // at the top, pushing up
   assert.equal(panelBlocks(500, 1000, 500, -10), true); // at the bottom, pushing up
   assert.equal(panelBlocks(250, 1000, 500, 10), false); // in the middle
+});
+test("keepsKeyboard tells text fields from other taps", () => {
+  assert.equal(keepsKeyboard("INPUT", "search"), true);
+  assert.equal(keepsKeyboard("INPUT", "number"), true);
+  assert.equal(keepsKeyboard("TEXTAREA"), true);
+  assert.equal(keepsKeyboard("INPUT", "checkbox"), false);
+  assert.equal(keepsKeyboard("BUTTON", "submit"), false);
+  assert.equal(keepsKeyboard("DIV"), false);
 });
