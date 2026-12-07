@@ -57,6 +57,8 @@ export const de = {
   "foods.title": "Meine Lebensmittel",
   "foods.intro": "Lebensmittel, die du erstellt oder fotografiert hast. Werte pro 100 g.",
   "foods.create": "Lebensmittel erstellen",
+  "foods.search": "Meine Lebensmittel durchsuchen",
+  "foods.nothing": "Keine Treffer für „{q}“ in Meinen Lebensmitteln.",
   "foods.empty": "Noch keine gespeicherten Lebensmittel. Erstelle eins oder fotografiere ein Etikett, dann erscheint es hier.",
 
   "goals.title": "Tagesziele",
