@@ -100,7 +100,7 @@ export function scheduleOffSearch() {
   if (s.offBusy) { offSeq++; offCtl?.abort(); s.offBusy = false; } // the query changed: drop the old search
   if (s.offFor !== q) restoreOff(s);
   // After an error only going back online retries by itself; otherwise Search again or Enter does.
-  if (!offAutoSearch(q, navigator.onLine) || (s.offFor === q && !(s.offErr && ["offline", "network"].includes(s.offErrCode)))) return;
+  if (!offAutoSearch(q, navigator.onLine) || (s.offFor === q && (s.offResults || (s.offErr && !["offline", "network"].includes(s.offErrCode))))) return;
   offTimer = setTimeout(() => runOffSearch(), Math.max(OFF_PAUSE, offLast + OFF_GAP - Date.now()));
 }
 /** Searches now: on Enter, Retry or "Search in Polish" (translate: the AI puts the query into Polish first). */
@@ -110,7 +110,7 @@ export async function runOffSearch(translate = false) {
   if (!sheet || sheet.step !== "search") return;
   const q = (sheet.q || "").trim(); if (!q) return;
   if (sheet.offFor !== q) restoreOff(sheet);
-  if (sheet.offFor === q && !sheet.offErr && (!translate || sheet.offTranslated)) { renderSheet(); return; } // already searched this
+  if (sheet.offFor === q && sheet.offResults && !sheet.offErr && (!translate || sheet.offTranslated)) { renderSheet(); return; } // already searched this
   if (!translate && sheet.offBusy && sheet.offBusyFor === q) return; // this search is already running
   const seq = ++offSeq;
   offCtl?.abort(); const ctl = offCtl = new AbortController();

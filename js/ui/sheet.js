@@ -109,7 +109,7 @@ export function renderSheet() {
     if (st) { st.textContent = s.status || ""; st.className = "status" + (s.err ? " err" : ""); }
     const head = document.getElementById("shead"), panel = head?.closest(".panel");
     // Bring a new message into view, only if the header has scrolled away (not on later renders).
-    if (fresh && head && panel && panel.scrollTop > head.offsetTop) head.classList.add("pinned");
+    if (fresh && head && panel && head.getBoundingClientRect().top < panel.getBoundingClientRect().top) head.classList.add("pinned");
     return;
   }
   const fresh = s !== shown;
@@ -130,7 +130,7 @@ export function renderSheet() {
 
 export function sheetSearch(s) {
   return `<h3>${t("search.add", { meal: mealLabel(s.meal) })}${closeBtn()}</h3>
-    <div class="shead" id="shead">
+    <div class="shead" id="shead" data-seq="${s.statusSeq || 0}">
     <input type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocorrect="on" spellcheck="true" enterkeyhint="search" data-autofocus>
     <div class="tools">
     <button class="tool" data-act="scan">${ICON.scan}${t("search.scan")}</button>
