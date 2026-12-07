@@ -19,9 +19,10 @@ function fitToKeyboard() {
   const kb = keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop);
   st.setProperty("--kb", kb + "px");
   st.setProperty("--vvh", vv.height + "px");
-  st.setProperty("--vvtop", Math.max(0, vv.offsetTop) + "px");
+  const zoomed = Math.abs((vv.scale || 1) - 1) >= 0.01; // a pinch-zoom pan is not a keyboard pan
+  st.setProperty("--vvtop", (zoomed ? 0 : Math.max(0, vv.offsetTop)) + "px");
   const a = document.activeElement; // pinch-zoom also shrinks the visual viewport: only a focused field means a keyboard
-  const open = kb > 80 && Math.abs((vv.scale || 1) - 1) < 0.01 && !!a?.closest?.(".sheet") && keepsKeyboard(a);
+  const open = kb > 80 && !zoomed && !!a?.closest?.(".sheet") && keepsKeyboard(a);
   // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
   const short = open && vv.height < 0.45 * document.documentElement.clientHeight;
   document.documentElement.classList.toggle("kb-short", short);
@@ -46,7 +47,7 @@ function touchStart(ev) {
   inSheet = !!el.closest?.(".sheet");
   onField = keepsKeyboard(el);
   startScroll = el.closest?.(".sheet .panel")?.scrollTop ?? 0;
-  tapTarget = inSheet && !onField && !el.closest("button, a, label, [data-act]") ? el : null;
+  tapTarget = inSheet && !onField && !el.closest("button, a, label, select, input, [data-act]") ? el : null;
 }
 // A one-finger tap on empty space or text in the sheet closes the keyboard when the finger lifts.
 function touchEnd(ev) {
