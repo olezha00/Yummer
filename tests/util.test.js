@@ -44,14 +44,15 @@ test("keepsKeyboard tells text fields from other taps", () => {
   assert.equal(keepsKeyboard({ tagName: "BUTTON", type: "submit" }), false);
   assert.equal(keepsKeyboard(null), false);
 });
-test("headState hides the search header on scroll down and shows it on scroll up, also slowly", () => {
-  const run = (ys, st = { shown: true, anchor: 0 }) => { for (const y of ys) st = headState(st, y, 60, 100); return st.shown; };
-  assert.equal(run([50]), true);                          // near the top
-  assert.equal(run([200, 220]), false);                   // scrolling down
-  assert.equal(run([200, 202, 204, 206, 208, 210]), false); // slow scroll down still hides
-  assert.equal(run([200, 220, 218, 216, 214, 212, 210]), true); // slow scroll up shows again
-  assert.equal(run([200, 220, 218]), false);              // a 2px wobble changes nothing
-  assert.equal(run([200, 220, 400, 100]), true);          // back near the top
+test("headState lets the search header scroll away going down and pins it going up", () => {
+  const run = (ys, st = { pinned: false, anchor: 0 }) => { for (const y of ys) st = headState(st, y, 60); return st.pinned; };
+  assert.equal(run([50]), false);                            // in its own place
+  assert.equal(run([200, 220]), false);                      // scrolling down: scrolls away with the list
+  assert.equal(run([200, 220, 210]), true);                  // scrolling up: pinned
+  assert.equal(run([200, 220, 218, 216, 214, 212, 210]), true); // also when scrolling up slowly
+  assert.equal(run([200, 220, 210, 205, 213]), false);       // down again: lets go at once
+  assert.equal(run([200, 220, 210, 205, 206]), true);        // 1px of jitter keeps it
+  assert.equal(run([200, 220, 210, 40]), false);             // back at the top
 });
 test("pickedDate accepts real calendar dates only", () => {
   assert.equal(pickedDate("2026-02-28"), "2026-02-28");

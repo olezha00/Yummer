@@ -136,8 +136,8 @@ export const de = {
 
   "off.offline": "Kein Internet: Die Suche in Open Food Facts ist nicht verfügbar.",
   "off.searching": "Suche in Open Food Facts…",
-  "off.searchFor": "„{q}“ in Open Food Facts suchen",
-  "off.inPolish": " (auf Polnisch)",
+  "off.retry": "Erneut suchen",
+  "off.searchPolish": "Auf Polnisch suchen (mit KI)",
   "off.resultsPolish": " (auf Polnisch: „{q}“)",
   "off.noResults": "In Open Food Facts wurde nichts gefunden.",
   "off.aiNeedKey": "Nicht gefunden? Füge in den Einstellungen einen KI-Schlüssel hinzu, um ein Produkt nach Name oder Etikett zu schätzen.",
@@ -153,6 +153,7 @@ export const de = {
   "off.err.http": "Open Food Facts hat Fehler {status} gemeldet. Bitte erneut versuchen.",
   "off.err.timeout": "Open Food Facts hat nicht rechtzeitig geantwortet. Bitte erneut versuchen.",
   "off.err.generic": "Open Food Facts ist nicht erreichbar. Prüfe das Internet und versuche es erneut.",
+  "off.err.translate": "Die Suche konnte nicht ins Polnische übersetzt werden. Versuche es erneut.",
 
   "amount.unitsAria": "Einheiten",
   "amount.grams": "Gramm",

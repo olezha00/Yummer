@@ -137,8 +137,8 @@ export const ru = {
 
   "off.offline": "Нет интернета: поиск в Open Food Facts недоступен.",
   "off.searching": "Ищем в Open Food Facts…",
-  "off.searchFor": "Искать «{q}» в Open Food Facts",
-  "off.inPolish": " (по-польски)",
+  "off.retry": "Повторить поиск",
+  "off.searchPolish": "Искать по-польски (через ИИ)",
   "off.resultsPolish": " (по-польски: «{q}»)",
   "off.noResults": "В Open Food Facts ничего не нашлось.",
   "off.aiNeedKey": "Не нашли? Добавьте ключ ИИ в «Настройках», чтобы оценить товар по названию или этикетке.",
@@ -154,6 +154,7 @@ export const ru = {
   "off.err.http": "Open Food Facts ответил ошибкой {status}. Попробуйте ещё раз.",
   "off.err.timeout": "Open Food Facts не ответил вовремя. Попробуйте ещё раз.",
   "off.err.generic": "Не удалось связаться с Open Food Facts. Проверьте интернет и попробуйте ещё раз.",
+  "off.err.translate": "Не удалось перевести запрос на польский. Попробуйте ещё раз.",
 
   "amount.unitsAria": "Единицы",
   "amount.grams": "Граммы",

@@ -5,18 +5,22 @@ import { I18N, tText } from "../i18n.js";
 export const OFFAPI = { available: true };
 export const OFF_FIELDS = "code,product_name,product_name_pl,product_name_ru,product_name_en,product_name_de,brands,nutriments,serving_quantity";
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
-export async function browserJSON(url) {
+export async function browserJSON(url, signal) {
   if (!navigator.onLine) throw Object.assign(new Error(tText("off.err.offline")), { code: "offline" });
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 15000);
+  const stop = () => ctl.abort();
+  signal?.addEventListener("abort", stop);
   try {
+    if (signal?.aborted) throw Object.assign(new Error("aborted"), { code: "aborted" });
     const r = await fetch(url, { signal: ctl.signal, headers: { Accept: "application/json" } });
     if (r.status === 404) return null;
     if (!r.ok) throw Object.assign(new Error(tText("off.err.http", { status: r.status })), { code: "http" });
     return await r.json();
   } catch (e) {
+    if (signal?.aborted) throw Object.assign(new Error("aborted"), { code: "aborted" }); // a newer search replaced this one
     if (e.name === "AbortError") throw Object.assign(new Error(tText("off.err.timeout")), { code: "timeout" });
     throw e;
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); signal?.removeEventListener("abort", stop); }
 }
 export function offErrorText(e) {
   // Our own errors carry a code and an already translated message; anything else (TypeError from fetch…) gets a generic one.
@@ -75,26 +79,40 @@ export const legacySearchURL = q => "https://world.openfoodfacts.org/cgi/search.
 /* Translations of search queries to Polish, kept for this session so a repeated search costs no AI call. */
 const toPolish = new Map();
 function remember(q, pl) { if (toPolish.size >= 50) toPolish.delete(toPolish.keys().next().value); toPolish.set(q, pl); }
-async function polishQuery(q) {
+/** Whether q was put into Polish before, so a search for it uses the translation. */
+export const hasTranslation = q => toPolish.has(q);
+/** Whether a search for q could be translated to Polish by the AI (it costs an AI call). */
+export const canTranslate = q => I18N.lang !== "pl" && /\p{L}/u.test(q) && !/[ąćęłńóśźż]/i.test(q) && AI.ready();
+async function polishQuery(q, translate) {
   const cached = toPolish.get(q);
-  if (cached) return cached;
-  if (I18N.lang === "pl" || !/\p{L}/u.test(q) || /[ąćęłńóśźż]/i.test(q) || !AI.ready()) return q;
+  if (cached) return cached; // translated before: reused by the automatic search too, at no AI cost
+  if (!translate || I18N.lang === "pl" || !/\p{L}/u.test(q) || /[ąćęłńóśźż]/i.test(q) || !AI.ready()) return q;
   try {
     const pl = await AI.text("Translate this food search query into Polish as it would appear on a product label in a Polish shop. Keep brand names unchanged. Reply with the Polish words only, nothing else: " + q);
     if (pl) { const out = pl.trim().replace(/^["«„“]|["»”]$/g, "").slice(0, 80); remember(q, out); return out; }
-  } catch {}
-  return q;
+  } catch (e) {
+    // The person asked for the translation: say that it failed instead of quietly searching untranslated.
+    throw Object.assign(new Error(e?.message || tText("off.err.translate")), { code: "ai" });
+  }
+  throw Object.assign(new Error(tText("off.err.translate")), { code: "ai" });
 }
-export async function offSearchLive(q) {
-  const query = await polishQuery(q);
+/** Whether search should look in Open Food Facts by itself once typing pauses: 3+ characters with a letter,
+ *  not a barcode (those go to the barcode lookup), and online. */
+export const offAutoSearch = (q, online) => online && q.length >= 3 && /\p{L}/u.test(q) && !/^\d{8,14}$/.test(q);
+/** Searches Open Food Facts. With translate, a query in another language is first put into Polish by the AI
+ *  (one paid AI call, so only on the person's request); without it, only a translation made earlier is used. */
+export async function offSearchLive(q, signal, translate = false) {
+  const query = await polishQuery(q, translate);
+  if (signal?.aborted) throw Object.assign(new Error("aborted"), { code: "aborted" });
   const texts = query !== q ? [query, q] : [q];
   const lang = I18N.lang;
-  const hits = countries => browserJSON(searchURL(offQuery(texts, countries), lang)).then(j => (j && j.hits) || []);
+  const hits = countries => browserJSON(searchURL(offQuery(texts, countries), lang), signal).then(j => (j && j.hits) || []);
   const res = await Promise.allSettled([hits(HOME_COUNTRIES), hits(EU_COUNTRIES)]);
   let lists = res.filter(r => r.status === "fulfilled").map(r => r.value);
   if (!lists.length) {
-    try { const j = await browserJSON(legacySearchURL(query)); lists = [(j && j.products) || []]; }
-    catch { throw res[0].reason; }
+    if (signal?.aborted) throw res[0].reason;
+    try { const j = await browserJSON(legacySearchURL(query), signal); lists = [(j && j.products) || []]; }
+    catch (e) { throw e?.code === "aborted" ? e : res[0].reason; }
   }
   const items = mergeFoods(lists.map(l => l.map(x => offToFood(x, lang)).filter(offComplete)));
   return { query, items };

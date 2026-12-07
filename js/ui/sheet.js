@@ -1,6 +1,7 @@
 import { GENERIC_COUNT, genericFoods, isOwnFood, mealLabel, meals, ownFoodIds, searchFoods } from "../data/foods.js";
-import { I18N, t } from "../i18n.js";
+import { t } from "../i18n.js";
 import { AI } from "../services/ai.js";
+import { canTranslate } from "../services/off.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
 import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
@@ -100,10 +101,15 @@ export function renderSheet() {
   const body = s === shown && s.step === "search" ? document.getElementById("sbody") : null;
   if (body && document.getElementById("q")) {
     body.innerHTML = sheetSearchBody(s);
-    const st = document.getElementById("sstatus"); // in the sticky header, so messages from the add buttons stay in view
+    const st = document.getElementById("sstatus"); // in the search header, so messages from the add buttons stay in view
+    const head0 = document.getElementById("shead");
+    // A message is new when its text changed or setStatus sent it again (the same text after another tap).
+    const fresh = st && s.status && head0 && (st.textContent !== s.status || head0.dataset.seq !== String(s.statusSeq || 0));
+    if (head0) head0.dataset.seq = String(s.statusSeq || 0);
     if (st) { st.textContent = s.status || ""; st.className = "status" + (s.err ? " err" : ""); }
-    const head = document.getElementById("shead");
-    if (s.status && head) { head.classList.remove("away"); head.inert = false; } // bring a new message into view
+    const head = head0, panel = head?.closest(".panel");
+    // Bring a new message into view, only if the header has scrolled away (not on later renders).
+    if (fresh && head && panel && head.getBoundingClientRect().top < panel.getBoundingClientRect().top) head.classList.add("pinned");
     return;
   }
   const fresh = s !== shown;
@@ -124,7 +130,7 @@ export function renderSheet() {
 
 export function sheetSearch(s) {
   return `<h3>${t("search.add", { meal: mealLabel(s.meal) })}${closeBtn()}</h3>
-    <div class="shead" id="shead">
+    <div class="shead" id="shead" data-seq="${s.statusSeq || 0}">
     <input type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocorrect="on" spellcheck="true" enterkeyhint="search" data-autofocus>
     <div class="tools">
     <button class="tool" data-act="scan">${ICON.scan}${t("search.scan")}</button>
@@ -134,22 +140,25 @@ export function sheetSearch(s) {
     <div id="sbody">${sheetSearchBody(s)}</div>`;
 }
 
-/* The search box and the three add buttons stick to the top of the search sheet. They slide away while
-   the list scrolls down and come back as soon as it scrolls up, so they can be used anywhere in the list. */
+/* The search box and the three add buttons scroll away with the list going down, and come back pinned to
+   the top as soon as the list scrolls up, so they can be used anywhere in the list. */
 function watchSearchHead(root) {
   const panel = root.querySelector(".sheet.tall .panel"), head = root.querySelector("#shead");
   if (!panel || !head) return;
   const start = head.offsetTop;
-  let state = { shown: true, anchor: panel.scrollTop }, height = head.offsetHeight;
+  let state = { pinned: false, anchor: panel.scrollTop };
   panel.addEventListener("scroll", () => {
     // Clamp, so the rubber-band bounce at either end does not count as a scroll.
     const y = Math.max(0, Math.min(panel.scrollTop, panel.scrollHeight - panel.clientHeight));
-    const was = !head.classList.contains("away"); // a status message may have brought it back
-    if (was) height = head.offsetHeight;          // a status line can make it taller
-    state = headState({ shown: was, anchor: was === state.shown ? state.anchor : y }, y, start, height);
-    if (!state.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
-    head.classList.toggle("away", !state.shown);
-    head.inert = !state.shown; // hidden controls are not reachable by keyboard or screen reader
+    const was = head.classList.contains("pinned"); // a status message may have pinned it
+    const prev = { pinned: was, anchor: was === state.pinned ? state.anchor : y };
+    state = headState(prev, y, start);
+    // Typing in the pinned box: iOS may nudge the scroll a little, keep it in place; a real scroll down still lets it go.
+    const a = document.activeElement;
+    if (was && head.contains(a) && keepsKeyboard(a) && y > start && y <= prev.anchor + 24) state = { pinned: true, anchor: Math.min(prev.anchor, y) };
+    head.classList.toggle("pinned", state.pinned);
+    // Once it has scrolled out of view, nobody should type into it unseen.
+    if (!state.pinned && y > start + head.offsetHeight && head.contains(document.activeElement)) document.activeElement.blur();
   }, { passive: true });
 }
 
@@ -258,7 +267,7 @@ export function readFoodForm() {
     kcal: n("f-kcal"), protein: n("f-protein"), fat: n("f-fat"), carbs: n("f-carbs"), serving: n("f-serving") };
 }
 
-export function setStatus(msg, err) { if (!ui.sheet) return; ui.sheet.status = msg; ui.sheet.err = !!err; renderSheet(); }
+export function setStatus(msg, err) { if (!ui.sheet) return; ui.sheet.status = msg; ui.sheet.err = !!err; ui.sheet.statusSeq = (ui.sheet.statusSeq || 0) + 1; renderSheet(); }
 
 /** After a search: let the AI estimate the product by name, or read its label, when the right product is missing. */
 function aiFallback(s) {
@@ -272,10 +281,13 @@ export function offBlock(s, row) {
   if (!navigator.onLine) return `<p class="small muted" style="margin-top:14px">${t("off.offline")}</p>`;
   const q = (s.q || "").trim();
   let h = `<div style="margin-top:14px" class="stack">`;
-  if (q && !/^\d{8,14}$/.test(q)) h += `<button class="btn block" data-act="offSearch" ${s.offBusy ? "disabled" : ""}>${s.offBusy ? t("off.searching") : t("off.searchFor", { q }) + (I18N.lang !== "pl" && AI.ready() ? t("off.inPolish") : "")}</button>`;
-  if (s.offErr) h += `<div class="status err">${esc(s.offErr)}</div>`;
+  // Open Food Facts is searched by itself when typing pauses (actions.js scheduleOffSearch).
+  if (s.offBusy && s.offBusyFor === q) h += `<p class="small muted" style="margin:0">${t("off.searching")}</p>`;
+  if (s.offErr && s.offFor === q && !s.offBusy) h += `<div class="status err">${esc(s.offErr)}</div><button class="btn block" data-act="offRetry">${t("off.retry")}</button>`;
   if (s.offResults && s.offFor === q) h += s.offResults.length ? `<p class="small muted" style="margin:0">Open Food Facts${s.offQuery && s.offQuery !== q ? t("off.resultsPolish", { q: s.offQuery }) : ""}</p><div class="results">${s.offResults.map(row).join("")}</div>` : `<p class="small muted" style="margin:0">${t("off.noResults")}</p>`;
-  if ((s.offResults && s.offFor === q) || s.offErr) h += aiFallback(s);
+  // Translating the query to Polish costs an AI call, so it is offered, never done by itself.
+  if (s.offFor === q && !s.offBusy && s.offResults && !s.offTranslated && canTranslate(q)) h += `<button class="btn block" data-act="offPolish">${t("off.searchPolish")}</button>`;
+  if (s.offFor === q && !s.offBusy && (s.offResults || s.offErr)) h += aiFallback(s);
   h += `<p class="small muted" style="margin:0">${offCredit()}</p></div>`;
   return h;
 }

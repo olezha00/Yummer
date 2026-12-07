@@ -4,7 +4,7 @@ import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
 import { AI, ITEMS_SCHEMA, estimateFood, readLabel, saveAISettings } from "./services/ai.js";
 import { checkDigitOk, decodeBarcode, startScanner, stopScanner } from "./services/barcode.js";
-import { offByBarcode, offComplete, offErrorText, offSearchLive } from "./services/off.js";
+import { hasTranslation, offAutoSearch, offByBarcode, offComplete, offErrorText, offSearchLive } from "./services/off.js";
 import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
@@ -85,14 +85,55 @@ export function newProductForm(digits, why, partial) {
 
 
 /* ---------- Live search ---------- */
-export async function runOffSearch() {
-  if (!ui.sheet || ui.sheet.step !== "search") return;
-  const q = (ui.sheet.q || "").trim(); if (!q) return;
-  ui.sheet.offBusy = true; ui.sheet.offErr = ""; renderSheet();
-  try { const r = await offSearchLive(q); if (!ui.sheet || ui.sheet.step !== "search") return; ui.sheet.offResults = r.items; ui.sheet.offQuery = r.query; ui.sheet.offFor = q; }
-  catch (e) { if (!ui.sheet) return; ui.sheet.offErr = offErrorText(e); }
-  ui.sheet.offBusy = false; renderSheet();
+/* Open Food Facts is searched by itself once typing pauses. Your own and generic foods show at once; the
+   network search waits for the pause, cancels a search for an older query, and keeps at least OFF_GAP
+   between searches (each one is two requests, and the search service limits how often it may be called). */
+const OFF_PAUSE = 900, OFF_GAP = 3000;
+let offTimer = 0, offSeq = 0, offCtl = null, offLast = 0;
+let offKept = null; // the last results (even none), so going Back to search or reopening it does not search again
+const restoreOff = s => { const k = offKept; if (k && k.q === (s.q || "").trim() && k.lang === I18N.lang) Object.assign(s, { offResults: k.items, offQuery: k.query, offFor: k.q, offErr: "", offTranslated: k.translated }); };
+export function scheduleOffSearch() {
+  clearTimeout(offTimer);
+  const s = ui.sheet, q = (s?.q || "").trim();
+  if (!s || s.step !== "search") return;
+  if (s.offBusy && s.offBusyFor === q) return; // already searching this
+  if (s.offBusy) { offSeq++; offCtl?.abort(); s.offBusy = false; } // the query changed: drop the old search
+  if (s.offFor !== q) restoreOff(s);
+  // After an error only going back online retries by itself; otherwise Search again or Enter does.
+  if (!offAutoSearch(q, navigator.onLine) || (s.offFor === q && (s.offResults || (s.offErr && !["offline", "network"].includes(s.offErrCode))))) return;
+  offTimer = setTimeout(() => runOffSearch(), Math.max(OFF_PAUSE, offLast + OFF_GAP - Date.now()));
 }
+/** Searches now: on Enter, Retry or "Search in Polish" (translate: the AI puts the query into Polish first). */
+export async function runOffSearch(translate = false) {
+  clearTimeout(offTimer);
+  const sheet = ui.sheet;
+  if (!sheet || sheet.step !== "search") return;
+  const q = (sheet.q || "").trim(); if (!q) return;
+  if (sheet.offFor !== q) restoreOff(sheet);
+  if (sheet.offFor === q && sheet.offResults?.length && !sheet.offErr && (!translate || sheet.offTranslated)) { renderSheet(); return; } // already searched this
+  if (!translate && sheet.offBusy && sheet.offBusyFor === q) return; // this search is already running
+  const seq = ++offSeq;
+  offCtl?.abort(); const ctl = offCtl = new AbortController();
+  offLast = Date.now();
+  sheet.offBusy = true; sheet.offBusyFor = q; sheet.offErr = ""; renderSheet();
+  const current = () => seq === offSeq && ui.sheet === sheet; // the same sheet, and no newer search
+  try {
+    const polish = translate || hasTranslation(q); // a saved translation is used, so the results are the Polish ones
+    const r = await offSearchLive(q, ctl.signal, polish).finally(() => { offLast = Date.now(); }); // the gap counts from the end of a slow search
+    if (seq === offSeq) offKept = { q, items: r.items, query: r.query, translated: polish, lang: I18N.lang }; // kept for Back even if the step changed
+    if (!current() || q !== (sheet.q || "").trim()) return; // the box holds another query by now
+    Object.assign(sheet, { offResults: r.items, offQuery: r.query, offFor: q, offTranslated: polish });
+  } catch (e) {
+    if (!current() || e?.code === "aborted" || q !== (sheet.q || "").trim()) return;
+    // A failed translation or Polish search keeps the results already on screen, and the button too.
+    if (e?.code === "ai" || translate) { sheet.offBusy = false; return setStatus(e?.code === "ai" ? e.message : offErrorText(e), true); }
+    Object.assign(sheet, { offErr: offErrorText(e), offErrCode: e?.code || "network", offResults: null, offFor: q });
+  }
+  sheet.offBusy = false; renderSheet();
+}
+/** Stops a waiting or running Open Food Facts search: the sheet was closed. */
+export function cancelOffSearch() { clearTimeout(offTimer); offSeq++; offCtl?.abort(); offCtl = null; }
+
 
 /** No database has the product: ask the AI for typical values and open the food form so the person can check and save them. */
 export async function runAIEstimate() {
@@ -216,10 +257,10 @@ export function bindEvents() {
     switch (act) {
       case "tab": S.tab = b.dataset.tab; S.foodsQ = ""; render(); window.scrollTo(0, 0); break;
       case "day": S.date = shift(S.date, +b.dataset.d); render(); watchDay(); break;
-      case "close": closeSheet(); break;
+      case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
       case "back": if (ui.sheet.backTo) { openSheet(ui.sheet.backTo); break; }
-        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
+        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); renderSheet(); break;
       case "pick": {
         const src = b.dataset.src, id = b.dataset.id;
         let f = src === "mine" ? S.foods.find(x => x.id === id) : src === "generic" ? genericFoods().find(x => x.id === id) : src === "off" ? (ui.sheet.offResults || []).find(x => x.id === id) : null;
@@ -260,6 +301,8 @@ export function bindEvents() {
       case "delEntry": { const id = ui.sheet.id; closeSheet(); await safe(Data.deleteEntry(id), tText("amount.deleted")); break; }
       case "toAI": if (!AI.ready()) return setStatus(tText("ai.needKeyDescribe"), true); openSheet({ step: "ai", meal: ui.sheet.meal, text: ui.sheet.q || "", q0: ui.sheet.q, recent0: ui.sheet.recent }); break;
       case "runAI": runAI(); break;
+      case "offRetry": runOffSearch(); break;
+      case "offPolish": runOffSearch(true); break;
       case "aiEstimate": runAIEstimate(); break;
       case "aiDrop": ui.sheet.text = $("#aitext").value; ui.sheet.items.splice(+b.dataset.i, 1); renderSheet(); break;
       case "aiAdd": {
@@ -286,7 +329,6 @@ export function bindEvents() {
       case "askDelKey": S.confirmKeyDel = true; render(); break;
       case "delKey": AI.keys[AI.provider] = null; S.confirmKeyDel = false; await saveAISettings(); render(); toast(tText("ai.keyDeleted")); break;
       case "provider": AI.provider = b.dataset.p; S.confirmKeyDel = false; await saveAISettings(); render(); break;
-      case "offSearch": runOffSearch(); break;
       case "labelPhoto": if (!AI.ready()) return setStatus(tText("ai.needKeyLabel"), true); pickPhoto("label"); break;
       case "labelIntoForm": ui.sheet.food = readFoodForm(); if (!AI.ready()) return setStatus(tText("ai.needKeyLabel"), true); pickPhoto("labelForm"); break;
       case "newFood": openSheet({ step: "food", meal: ui.sheet?.meal || null, food: { name: ui.sheet?.q || "" }, q0: ui.sheet?.q, recent0: ui.sheet?.recent }); break;
@@ -313,7 +355,7 @@ export function bindEvents() {
       }
       return;
     }
-    if (el.id === "q") { ui.sheet.q = el.value; ui.sheet.status = ""; renderSheet(); }
+    if (el.id === "q") { ui.sheet.q = el.value; ui.sheet.status = ""; scheduleOffSearch(); renderSheet(); } // schedule first: it may restore kept results
     else if (el.id === "amt") {
       const v = parseFloat(String(el.value).replace(",", ".")) || 0;
       ui.sheet.grams = ui.sheet.unit === "srv" ? v * ui.sheet.food.serving : v;
@@ -327,7 +369,7 @@ export function bindEvents() {
     if (ev.target.id === "langSel") { setLang(ev.target.value); applyStaticText(); await IDB.put("kv", I18N.choice, "lang"); render(); }
   });
   document.addEventListener("keydown", ev => {
-    if (ev.key === "Escape" && ui.sheet) closeSheet();
+    if (ev.key === "Escape" && ui.sheet) { cancelOffSearch(); closeSheet(); }
     if (ev.key === "Enter" && ev.target.id === "fq") { ev.preventDefault(); ev.target.blur(); } // results are already shown: just close the keyboard
     if (ev.key === "Enter" && ui.sheet?.step === "search" && ev.target.id === "q") {
       const v = ev.target.value.trim(); ev.preventDefault(); ev.target.blur(); if (/^\d{8,14}$/.test(v)) handleCode(v); else if (v && navigator.onLine) runOffSearch();
@@ -377,6 +419,6 @@ export function bindEvents() {
     try { const r = await Data.importAll(JSON.parse(await f.text())); const st = $("#bkStatus"); if (st) { st.className = "status"; st.textContent = tText("backup.restored", { entries: r.entries, foods: r.foods }) + (r.skipped ? " " + tText("backup.skipped", { n: r.skipped }) : ""); } }
     catch (e) { const st = $("#bkStatus"); if (st) { st.className = "status err"; st.textContent = e.message || tText("backup.readFailed"); } }
   });
-  window.addEventListener("online", () => { if (ui.sheet && ui.sheet.step === "search") renderSheet(); });
+  window.addEventListener("online", () => { if (ui.sheet && ui.sheet.step === "search") { scheduleOffSearch(); renderSheet(); } });
   window.addEventListener("offline", () => { if (ui.sheet && ui.sheet.step === "search") renderSheet(); });
 }
