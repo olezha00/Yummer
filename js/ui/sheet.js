@@ -19,12 +19,13 @@ function fitToKeyboard() {
   const kb = keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop);
   st.setProperty("--kb", kb + "px");
   st.setProperty("--vvh", vv.height + "px");
-  document.documentElement.classList.toggle("kb-open", kb > 80);
+  const a = document.activeElement; // pinch-zoom also shrinks the visual viewport: only a focused field means a keyboard
+  document.documentElement.classList.toggle("kb-open", kb > 80 && !!a?.closest?.(".sheet") && keepsKeyboard(a.tagName, a.type));
 }
 /* iOS hands a drag that the sheet cannot take (at the top or bottom of the list, or outside it) to the
    page, which then pans under the keyboard and swallows the next swipes until it settles. Keep every
    drag inside the sheet: cancel only the ones the panel itself cannot scroll. */
-let touchY = 0, startY = 0, onField = false;
+let touchY = 0, startY = 0, onField = false, startScroll = 0;
 const SCROLL_SLOP = 10; // px a finger moves before it counts as a scroll, not a tap
 // iOS keeps the keyboard up when you tap outside a field. In a sheet, a tap on empty space or text, or
 // the start of a scroll, puts it away; tapping the field brings it back. Taps on buttons keep it, so
@@ -37,13 +38,15 @@ function touchStart(ev) {
   touchY = startY = ev.touches[0]?.clientY ?? 0;
   const el = ev.target;
   onField = keepsKeyboard(el.tagName, el.type);
+  startScroll = el.closest?.(".sheet .panel")?.scrollTop ?? 0;
   if (el.closest?.(".sheet") && !onField && !el.closest("button, a, label, [data-act]")) hideKeyboard();
 }
 function touchMove(ev) {
   if (ev.touches.length !== 1) return;
   const y = ev.touches[0].clientY, panel = ev.target.closest?.(".sheet .panel");
   const dy = y - touchY; touchY = y;
-  if (!onField && Math.abs(y - startY) > SCROLL_SLOP) hideKeyboard();
+  // A drag from a field may be moving the caret: it closes the keyboard only once the list really scrolls.
+  if (onField ? panel && Math.abs(panel.scrollTop - startScroll) > SCROLL_SLOP : Math.abs(y - startY) > SCROLL_SLOP) hideKeyboard();
   if (panel && !panelBlocks(panel.scrollTop, panel.scrollHeight, panel.clientHeight, dy)) return;
   if (ev.cancelable) ev.preventDefault();
 }
@@ -88,9 +91,11 @@ export function renderSheet() {
   else if (s.step === "editEntry") inner = sheetAmount(s);
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
   const selStart = keepFocus ? document.activeElement.selectionStart : null;
-  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div>${s.step === "search" ? '<div class="kbblur" aria-hidden="true"></div>' : ""}</div>`;
-  if (keepFocus) { const el = document.getElementById(keepFocus); if (el) { el.focus(); try { if (selStart != null) el.setSelectionRange(selStart, selStart); } catch {} } }
+  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel" tabindex="-1"><div class="grab"></div>${inner}</div>${s.step === "search" ? '<div class="kbblur" aria-hidden="true"></div>' : ""}</div>`;
+  const kept = keepFocus && document.getElementById(keepFocus);
+  if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); }
+  else if (!root.contains(document.activeElement)) root.querySelector(".panel")?.focus({ preventScroll: true }); // keep focus inside the dialog
 }
 
 export function sheetSearch(s) {

@@ -128,7 +128,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .sheet .panel { background: var(--surface); width: 100%; max-width: 560px; max-height: min(88vh, calc(var(--vvh, 100vh) - 12px)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 20px 20px 0 0; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 /* Search keeps one height while results change, so the search box (and its caret) never moves. */
 .sheet.tall { bottom: 0; }
-.sheet.tall .panel { height: min(88vh, calc(100dvh - 12px)); max-height: none; }
+.sheet.tall .panel { height: min(88vh, calc(100vh - 12px)); height: min(88vh, calc(100dvh - 12px)); max-height: none; }
+.sheet .panel:focus { outline: none; }
 /* Over the search list where the keyboard starts: the list goes on behind the keyboard, softened here. */
 .kbblur { display: none; position: absolute; left: 0; right: 0; max-width: 560px; margin: 0 auto; bottom: var(--kb, 0px); height: 56px; pointer-events: none;
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); background: linear-gradient(to bottom, transparent, var(--surface));
