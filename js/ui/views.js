@@ -3,7 +3,7 @@ import { deviceLang, DICTS, I18N, LANGS, locale, raw, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { APP_VERSION } from "../services/updates.js";
 import { S } from "../state.js";
-import { $, dateLabel, esc, fm, fromKey, headState, keyboardInset, monthGrid, today } from "../util.js";
+import { $, dateLabel, dateSub, esc, fm, fromKey, headState, keyboardInset, monthGrid, today } from "../util.js";
 
 /* ---------- Rendering ---------- */
 export function totals(list) { return list.reduce((sum, e) => ({ kcal: sum.kcal + (+e.kcal || 0), protein: sum.protein + (+e.protein || 0), fat: sum.fat + (+e.fat || 0), carbs: sum.carbs + (+e.carbs || 0) }), { kcal: 0, protein: 0, fat: 0, carbs: 0 }); }
@@ -61,7 +61,7 @@ export function calendar(ym) {
   return `<div class="calpop" id="calpop" role="group" aria-label="${t("day.pick")}">
     <div class="calhead"><button data-act="calMonth" data-n="-1" aria-label="${t("cal.prevMonth")}">‹</button><b>${esc(title)}</b><button data-act="calMonth" data-n="1" aria-label="${t("cal.nextMonth")}">›</button></div>
     <div class="calgrid">${wd.map(d => `<span class="wd">${esc(d)}</span>`).join("")}${monthGrid(y, m).flat().map(cell).join("")}</div>
-    ${S.date !== td ? `<button class="caltoday" data-act="calDay" data-k="${td}">${t("day.today")}</button>` : ""}
+    ${S.date !== td || ym !== td.slice(0, 7) ? `<button class="caltoday" data-act="calDay" data-k="${td}">${t("day.today")}</button>` : ""}
   </div>`;
 }
 
@@ -71,7 +71,7 @@ export function viewFoods() {
   let h = `<div class="section-title">${t("foods.title")}</div><p class="muted small">${t("foods.intro")}</p>`;
   if (!S.foods.length) return h + `<button class="btn primary block" data-act="newFood" style="margin-bottom:12px">${t("foods.create")}</button><div class="card empty">${t("foods.empty")}</div>`;
   h += `<div class="fhead" id="fhead">
-    <input type="search" id="fq" placeholder="${t("foods.search")}" aria-label="${t("foods.search")}" value="${esc(S.foodsQ)}" autocorrect="on" spellcheck="true" enterkeyhint="search">
+    <input autocomplete="off" type="search" id="fq" placeholder="${t("foods.search")}" aria-label="${t("foods.search")}" value="${esc(S.foodsQ)}" autocorrect="on" spellcheck="true" enterkeyhint="search">
     <button class="btn primary block" data-act="newFood">${t("foods.create")}</button></div>`;
   return h + `<div id="fbody">${foodsBody()}</div>`;
 }
@@ -168,11 +168,11 @@ export function viewGoals() {
   const g = S.goals, kFromMacros = Math.round(g.protein * 4 + g.fat * 9 + g.carbs * 4);
   return `<div class="section-title">${t("goals.title")}</div>
   <form class="card stack" id="goalsForm">
-    <div class="field"><label for="g-kcal">${t("goals.kcal")}</label><input id="g-kcal" enterkeyhint="next" type="number" inputmode="numeric" min="800" max="6000" value="${esc(g.kcal)}"></div>
+    <div class="field"><label for="g-kcal">${t("goals.kcal")}</label><input autocomplete="off" id="g-kcal" enterkeyhint="next" type="number" inputmode="numeric" min="800" max="6000" value="${esc(g.kcal)}"></div>
     <div class="grid2">
-      <div class="field"><label for="g-protein">${t("goals.protein")}</label><input id="g-protein" enterkeyhint="next" type="number" inputmode="numeric" min="0" value="${esc(g.protein)}"></div>
-      <div class="field"><label for="g-fat">${t("goals.fat")}</label><input id="g-fat" enterkeyhint="next" type="number" inputmode="numeric" min="0" value="${esc(g.fat)}"></div>
-      <div class="field"><label for="g-carbs">${t("goals.carbs")}</label><input id="g-carbs" enterkeyhint="done" type="number" inputmode="numeric" min="0" value="${esc(g.carbs)}"></div>
+      <div class="field"><label for="g-protein">${t("goals.protein")}</label><input autocomplete="off" id="g-protein" enterkeyhint="next" type="number" inputmode="numeric" min="0" value="${esc(g.protein)}"></div>
+      <div class="field"><label for="g-fat">${t("goals.fat")}</label><input autocomplete="off" id="g-fat" enterkeyhint="next" type="number" inputmode="numeric" min="0" value="${esc(g.fat)}"></div>
+      <div class="field"><label for="g-carbs">${t("goals.carbs")}</label><input autocomplete="off" id="g-carbs" enterkeyhint="done" type="number" inputmode="numeric" min="0" value="${esc(g.carbs)}"></div>
       <div class="field"><label>${t("goals.fromMacros")}</label><div class="num" style="padding:10px 0" id="g-calc">${kFromMacros} ${t("unit.kcal")}</div></div>
     </div>
     <p class="small muted">${t("goals.hint")}</p>
@@ -187,7 +187,7 @@ export function render() {
   const fbody = fq && fq.value === S.foodsQ ? document.getElementById("fbody") : null; // a cleared search redraws all
   if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); renderTabs(); return; }
   const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" ? `<div class="datenav">
-    <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}</div>
+    <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}${dateSub(S.date) ? `<small>${esc(dateSub(S.date))}</small>` : ""}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
     <button class="cal" data-act="calToggle" aria-label="${t("day.pick")}" aria-expanded="${!!S.calMonth}"${S.calMonth ? ' aria-controls="calpop"' : ""}>${CAL}</button></div>${S.calMonth ? calendar(S.calMonth) : ""}` : ""}</header>`;
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();

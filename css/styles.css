@@ -62,7 +62,8 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 .calgrid button.today { color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .calgrid button.sel { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .caltoday { display: block; width: 100%; margin-top: 6px; padding: 6px; border: 0; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
-.datenav .label { min-width: 0; width: clamp(72px, 28vw, 104px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-weight: 600; font-size: 14px; }
+.datenav .label { min-width: 0; width: clamp(72px, 28vw, 104px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-weight: 600; font-size: 14px; line-height: 1.2; }
+.datenav .label small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 
 .banner { background: var(--accent-soft); border-radius: var(--r); padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
 .banner.warn { background: color-mix(in srgb, var(--warn) 16%, var(--surface)); }
@@ -139,10 +140,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 
 /* Sheet */
 .scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .38); z-index: 20; }
-.sheet { position: fixed; left: 0; right: 0; bottom: var(--kb, 0px); z-index: 21; display: flex; justify-content: center; }
-.sheet .panel { background: var(--surface); width: 100%; max-width: 560px; max-height: min(88vh, calc(var(--vvh, 100vh) - 12px)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 20px 20px 0 0; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+/* Sheets stay put when the keyboard opens and follow the visible area if iOS pans it (--vvtop); the keyboard covers their lower part. */
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; display: flex; justify-content: center; transform: translateY(var(--vvtop, 0px)); }
+.sheet .panel { background: var(--surface); width: 100%; max-width: 560px; max-height: min(88vh, calc(100vh - 12px)); max-height: min(88vh, calc(100dvh - 12px)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 20px 20px 0 0; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 /* Search keeps one height while results change, so the search box (and its caret) never moves. */
-.sheet.tall { bottom: 0; transform: translateY(var(--vvtop, 0px)); } /* follows the visible area if iOS pans it */
+/* Room to scroll the last field above the keyboard. */
+html.kb-open .sheet:not(.tall) .panel { padding-bottom: calc(20px + var(--kbpad, 0px)); }
 .sheet.tall .panel { height: min(88vh, calc(100vh - 12px)); height: min(88vh, calc(100dvh - 12px)); max-height: none; }
 html.kb-short .sheet.tall { bottom: var(--kb, 0px); transform: none; }
 html.kb-short .sheet.tall .panel { height: calc(var(--vvh, 100vh) - 12px); }
@@ -185,7 +188,6 @@ html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
 /* Named apart from the macro .bar, whose 7px height would clip the buttons. */
 .scanner .scanbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 10px; background: linear-gradient(transparent, rgb(0 0 0 / .7)); }
 .scanner .hint { color: #fff; text-align: center; font-size: 14px; }
-.scanner .btn { background: rgb(255 255 255 / .92); color: #111; }
 .scanner .scanx { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgb(0 0 0 / .55); color: #fff; font-size: 20px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
 .keybox { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; }
 

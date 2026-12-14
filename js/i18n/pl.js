@@ -217,7 +217,6 @@ export const pl = {
   "food.labelFailed": "Nie udało się odczytać etykiety.",
 
   "scan.hint": "Skieruj aparat na kod kreskowy. Kąt nie ma znaczenia.",
-  "scan.photoInstead": "Zrób zdjęcie zamiast tego",
   "scan.cancel": "Anuluj",
   "scan.decoding": "Rozpoznajemy kod kreskowy…",
   "scan.askAI": "Nie udało się odczytać kresek, prosimy {provider} o odczytanie cyfr…",

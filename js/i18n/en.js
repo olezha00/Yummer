@@ -217,7 +217,6 @@ export const en = {
   "food.labelFailed": "Couldn't read the label.",
 
   "scan.hint": "Point the camera at the barcode. Any angle works.",
-  "scan.photoInstead": "Take a photo instead",
   "scan.cancel": "Cancel",
   "scan.decoding": "Reading the barcode…",
   "scan.askAI": "The bars couldn't be read, asking {provider} to read the digits…",

@@ -22,10 +22,10 @@ export function pickPhoto(purpose) {
   inp.click();
 }
 
-/** Where a scanned code goes: "search" looks the product up, "form" fills the barcode field of the product form. */
-let scanTarget = "search";
+/** Opens the camera; `target` is where a scanned code goes: "search" looks the product up, "form" fills the
+ *  barcode field of the product form. Without a camera it falls back to a photo. */
 export function openScanner(target) {
-  scanTarget = target; ui.sheet.status = "";
+  ui.sheet.status = "";
   startScanner({ onCode: c => { if (ui.sheet) target === "form" ? codeIntoForm(c) : handleCode(c); },
     onPhoto: () => pickPhoto(target === "form" ? "scanForm" : "scan"), onError: msg => setStatus(msg, true) });
 }
@@ -335,7 +335,6 @@ export function bindEvents() {
       case "scan": openScanner("search"); break;
       case "scanIntoForm": ui.sheet.food = readFoodForm(); openScanner("form"); break;
       case "scanClose": stopScanner(); break;
-      case "scanPhoto": stopScanner(); pickPhoto(scanTarget === "form" ? "scanForm" : "scan"); break;
       case "editValues": {
         // A product found by barcode (saved, or from Open Food Facts): correct its values before adding it.
         const s = ui.sheet, f = s.food, back = { ...s };
