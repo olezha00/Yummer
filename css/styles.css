@@ -116,7 +116,7 @@ nav.tabs button[aria-current="page"] { color: var(--accent); border-top-color: v
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }
 .field { display: grid; gap: 4px; }
 .field label { font-size: 12px; color: var(--muted); font-weight: 500; }
-input[type=text], input[type=number], input[type=search], select, textarea {
+input[type=text], input[type=number], input[type=search], input[type=email], input[type=password], select, textarea {
   width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); font-size: 16px; }
 textarea { font: inherit; font-size: 16px; color: inherit; resize: vertical; min-height: 84px; }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -229,3 +229,4 @@ html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
 @media (prefers-reduced-motion: reduce) { .fhead { transition: none; } }
 /* A sheet fixes the body at -lock-y, which ends sticky: hold the head where it was stuck (as header.top above). */
 html.sheet-open .fhead { position: relative; top: max(0px, calc(var(--lock-y, 0px) - var(--fhead-start, 0px) - env(safe-area-inset-top, 0px))); }
+.banner .bx { float: right; border: 0; background: none; color: var(--muted); font-size: 14px; padding: 2px 4px; margin: -2px -4px 0 6px; cursor: pointer; }

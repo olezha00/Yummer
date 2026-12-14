@@ -1,14 +1,16 @@
-import { applyStaticText, bindEvents } from "./actions.js";
+import { applyStaticText, bindEvents, handleAuthLink, paintSync } from "./actions.js";
 import { setLang, tText } from "./i18n.js";
 import { DEFAULT_GOALS, FOOD_SORTS } from "./data/foods.js";
-import { IDB, sanitizeGoals, watchDay } from "./data/store.js";
+import { hooks, IDB, sanitizeGoals, watchDay } from "./data/store.js";
 import { AI } from "./services/ai.js";
+import { Cloud, parseAuthHash } from "./services/cloud.js";
+import { Sync, syncNow, syncSoon } from "./services/sync.js";
 import { watchForUpdates } from "./services/updates.js";
 import { onChange, S, ui } from "./state.js";
 import { render } from "./ui/views.js";
 
 /* Yummer entry point: open storage, load settings, wire events, render. */
-async function init() {
+async function init(authLink) {
   try {
     await IDB.open();
     setLang(await IDB.get("kv", "lang")); applyStaticText();
@@ -17,9 +19,17 @@ async function init() {
     const fs = await IDB.get("kv", "foodsSort"); if (FOOD_SORTS.includes(fs)) S.foodsSort = fs;
     const ai = await IDB.get("kv", "ai");
     if (ai) { AI.provider = ai.provider || "gemini"; AI.keys = { ...AI.keys, ...(ai.keys || {}) }; AI.geminiModel = ai.geminiModel || AI.geminiModel; }
+    S.acctBannerOff = !!(await IDB.get("kv", "acctBannerOff"));
+    await Cloud.load();
     S.mode = "ready";
     S.foods = await IDB.all("foods");
     await watchDay();
+    // Cloud sync: after each local change, and now (when signed in). Status changes repaint only the sync line.
+    hooks.localWrite = () => syncSoon();
+    Sync.onChange = paintSync;
+    Cloud.onChange = () => { if (!Cloud.user) render(); }; // a session that expired shows the sign-in form again
+    if (authLink) await handleAuthLink(authLink);
+    if (Cloud.user) syncNow();
   } catch (e) {
     S.mode = "error"; S.error = tText("app.storageError", { msg: e && e.message || e }); render();
   }
@@ -32,9 +42,12 @@ async function init() {
 if (window.top !== window.self) {
   document.body.hidden = true;
 } else {
+  // A link from a Supabase letter carries tokens after "#": read them once and take them out of the address at once.
+  const authLink = parseAuthHash(location.hash);
+  if (authLink) history.replaceState(null, "", location.pathname + location.search);
   setLang("auto"); applyStaticText();
   onChange(render);
   bindEvents();
   render();
-  init();
+  init(authLink);
 }

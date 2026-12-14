@@ -1,5 +1,5 @@
 // Yummer service worker: app shell works offline; API calls always go to the network.
-const VERSION = "yummer-v29"; // must equal APP_VERSION in js/services/updates.js
+const VERSION = "yummer-v30"; // must equal APP_VERSION in js/services/updates.js
 const SHELL = ["./", "index.html", "manifest.webmanifest", "css/fonts.css", "css/styles.css",
   "js/actions.js",
   "js/data/foods.js",
@@ -13,7 +13,9 @@ const SHELL = ["./", "index.html", "manifest.webmanifest", "css/fonts.css", "css
   "js/main.js",
   "js/services/ai.js",
   "js/services/barcode.js",
+  "js/services/cloud.js",
   "js/services/off.js",
+  "js/services/sync.js",
   "js/services/updates.js",
   "js/state.js",
   "js/ui/sheet.js",
@@ -35,7 +37,7 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return; // Open Food Facts, Gemini, Anthropic: network only
+  if (e.request.method !== "GET" || url.origin !== location.origin) return; // Open Food Facts, Gemini, Anthropic, Supabase: network only
   // Pinned files (vendor/, fonts/) never change without a VERSION bump: serve them from the cache.
   if (/\/(vendor|fonts)\//.test(url.pathname)) {
     e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
