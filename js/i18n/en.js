@@ -27,6 +27,8 @@ export const en = {
   "day.prev": "Previous day",
   "day.next": "Next day",
   "day.pick": "Pick a date",
+  "cal.prevMonth": "Previous month",
+  "cal.nextMonth": "Next month",
 
   "tab.diary": "Diary",
   "tab.foods": "My foods",
@@ -129,8 +131,7 @@ export const en = {
   "search.tagRecent": "recent",
   "search.tagOwn": "own",
   "search.per100": "{kcal} kcal / 100 g",
-  "search.nothing": "Nothing found for “{q}”. Try “Describe in words” or",
-  "search.createFood": "create a food",
+  "search.nothing": "Nothing found for “{q}”. Try “Describe in words” or create a food.",
   "search.recent": "Recently eaten",
   "search.intro": "Search your foods and {n} basic foods, search products from Polish and other European shops in Open Food Facts, scan a barcode, or describe your food in your own words.",
 

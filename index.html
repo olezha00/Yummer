@@ -24,13 +24,15 @@
   <header class="top"><div class="brand">Yummer</div></header>
   <p class="muted" data-i18n="app.loading">…</p>
 </div>
+<div id="toast" class="toast" role="status"></div>
 <div id="sheetRoot"></div>
 <input type="file" id="camInput" accept="image/*" capture="environment" hidden>
 <input type="file" id="importInput" accept="application/json,.json" hidden>
 <div class="scanner" id="scanner" hidden>
   <video id="scanVideo" playsinline muted autoplay></video>
   <div class="frame"></div>
-  <div class="bar">
+  <button class="scanx" data-act="scanClose" data-i18n-label="scan.cancel">✕</button>
+  <div class="scanbar">
     <div class="hint" id="scanHint" data-i18n="scan.hint"></div>
     <button class="btn block" data-act="scanPhoto" data-i18n="scan.photoInstead"></button>
     <button class="btn block" data-act="scanClose" data-i18n="scan.cancel"></button>

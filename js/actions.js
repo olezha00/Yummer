@@ -9,7 +9,7 @@ import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
 import { clearToast, foodsBody, measureFoodsHead, render, toast, watchFoodsHead } from "./ui/views.js";
-import { $, pickedDate, r1, scale, shift, today } from "./util.js";
+import { $, pickedDate, r1, scale, shift, shiftMonth, today } from "./util.js";
 
 /* ---------- Photos (barcode or label) ---------- */
 export let camPurpose = null;
@@ -209,6 +209,23 @@ export async function doExport() {
 /** Text that lives in index.html (scanner overlay): elements carry data-i18n="key". */
 export function applyStaticText() {
   for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = tText(el.dataset.i18n);
+  for (const el of document.querySelectorAll("[data-i18n-label]")) el.setAttribute("aria-label", tText(el.dataset.i18nLabel));
+}
+
+/* Return on the keyboard: in the product and goals forms it moves to the next field ("Next") and saves from the
+   last one ("Done"); in the amount field it adds the food. Without this, Return in any field sent the form half filled. */
+const ENTER_FORMS = new Set(["foodForm", "goalsForm"]);
+function enterToNext(ev) {
+  const el = ev.target;
+  if (el.id === "amt") { ev.preventDefault(); el.blur(); document.querySelector('.sheet [data-act="addEntry"], .sheet [data-act="saveEntry"]')?.click(); return true; }
+  const form = el.form;
+  if (!form || !ENTER_FORMS.has(form.id) || el.tagName !== "INPUT") return false;
+  ev.preventDefault();
+  const fields = [...form.querySelectorAll("input:not([type=hidden]):not([disabled])")];
+  const next = fields[fields.indexOf(el) + 1];
+  if (next) next.focus();
+  else { el.blur(); form.requestSubmit ? form.requestSubmit() : form.querySelector("[type=submit]")?.click(); } // requestSubmit: Safari 16+
+  return true;
 }
 
 /* ---------- Event wiring (called once from main.js) ---------- */
@@ -250,13 +267,17 @@ export function bindEvents() {
   });
 
   document.addEventListener("click", async ev => {
-    if (ev.target.id === "datePick" && !matchMedia("(pointer: coarse)").matches) { try { ev.target.showPicker?.(); } catch { /* not allowed here; the browser's own input still works */ } return; }
     const b = ev.target.closest("[data-act]");
+    // A tap anywhere outside the open calendar closes it, without a redraw, so the tapped button still does its job.
+    if (S.calMonth && !ev.target.closest(".calpop") && b?.dataset.act !== "calToggle") { S.calMonth = null; $("#calpop")?.remove(); $(".datenav .cal")?.setAttribute("aria-expanded", "false"); }
     if (!b) return;
     const act = b.dataset.act;
     switch (act) {
-      case "tab": S.tab = b.dataset.tab; S.foodsQ = ""; render(); window.scrollTo(0, 0); break;
+      case "tab": S.tab = b.dataset.tab; S.foodsQ = ""; S.calMonth = null; render(); window.scrollTo(0, 0); break;
       case "day": S.date = shift(S.date, +b.dataset.d); render(); watchDay(); break;
+      case "calToggle": S.calMonth = S.calMonth ? null : S.date.slice(0, 7); render(); $(".datenav .cal")?.focus(); break;
+      case "calMonth": S.calMonth = shiftMonth(S.calMonth, +b.dataset.n); render(); $(`#calpop [data-act="calMonth"][data-n="${+b.dataset.n}"]`)?.focus(); break;
+      case "calDay": { const k = pickedDate(b.dataset.k); S.calMonth = null; if (k && k !== S.date) { S.date = k; render(); watchDay(); } else render(); break; }
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
       case "back": if (ui.sheet.backTo) { openSheet(ui.sheet.backTo); break; }
@@ -365,11 +386,13 @@ export function bindEvents() {
   });
   document.addEventListener("change", async ev => {
     if (ui.sheet && ev.target.id === "mealSel") ui.sheet.meal = ev.target.value;
-    if (ev.target.id === "datePick") { const k = pickedDate(ev.target.value); if (k && k !== S.date) { S.date = k; render(); watchDay(); } else ev.target.value = S.date; return; }
     if (ev.target.id === "langSel") { setLang(ev.target.value); applyStaticText(); await IDB.put("kv", I18N.choice, "lang"); render(); }
   });
   document.addEventListener("keydown", ev => {
+    if (ev.key === "Escape" && !$("#scanner").hidden) { stopScanner(); return; } // the scanner first, the sheet under it stays
+    if (ev.key === "Escape" && S.calMonth) { S.calMonth = null; render(); return; }
     if (ev.key === "Escape" && ui.sheet) { cancelOffSearch(); closeSheet(); }
+    if (ev.key === "Enter" && !ev.isComposing && enterToNext(ev)) return;
     if (ev.key === "Enter" && ev.target.id === "fq") { ev.preventDefault(); ev.target.blur(); } // results are already shown: just close the keyboard
     if (ev.key === "Enter" && ui.sheet?.step === "search" && ev.target.id === "q") {
       const v = ev.target.value.trim(); ev.preventDefault(); ev.target.blur(); if (/^\d{8,14}$/.test(v)) handleCode(v); else if (v && navigator.onLine) runOffSearch();

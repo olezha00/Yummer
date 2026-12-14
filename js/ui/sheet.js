@@ -4,7 +4,7 @@ import { AI } from "../services/ai.js";
 import { canTranslate } from "../services/off.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, scale } from "../util.js";
+import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, revealDelta, scale } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
@@ -14,7 +14,8 @@ let shown = null; // the sheet object currently on screen
 /* With the keyboard open, iOS keeps the layout viewport full height, so a sheet fixed to the bottom
    sits partly under the keyboard. Forms are lifted above it (--kb). The search sheet stays put: its list
    runs on behind the keyboard. */
-function fitToKeyboard() {
+let lastKb = 0;
+function fitToKeyboard(ev) {
   const vv = window.visualViewport, st = document.documentElement.style;
   if (!vv) return;
   const kb = keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop);
@@ -27,6 +28,20 @@ function fitToKeyboard() {
   // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
   const short = open && vv.height < 0.45 * document.documentElement.clientHeight;
   document.documentElement.classList.toggle("kb-short", short);
+  // Only when focus moves or the keyboard changes size, so scrolling the form while typing is left alone.
+  if (open && (ev?.type === "focusin" || Math.abs(kb - lastKb) > 40)) requestAnimationFrame(() => revealField(a));
+  lastKb = kb;
+}
+/* Scrolls the sheet so the field being typed in sits above the keyboard. iOS's own scrolling moves the
+   page, which is pinned behind a sheet, so after the ‹ › arrows or Return move to the next field it could
+   stay hidden under the keyboard. */
+function revealField(el) {
+  const vv = window.visualViewport, panel = el?.closest?.(".sheet .panel");
+  if (!vv || !panel || document.activeElement !== el) return;
+  const r = el.getBoundingClientRect(), p = panel.getBoundingClientRect();
+  // The panel is fixed, so its box and the visible area are both measured from the visible top.
+  const d = revealDelta(r.top, r.bottom, Math.max(p.top, vv.offsetTop), Math.min(p.bottom, vv.offsetTop + vv.height));
+  if (d) panel.scrollTop += d;
 }
 /* iOS hands a drag that the sheet cannot take (at the top or bottom of the list, or outside it) to the
    page, which then pans under the keyboard and swallows the next swipes until it settles. Keep every
@@ -77,10 +92,12 @@ function trackKeyboard(on) {
   document[f]("touchend", touchEnd, { passive: true });
   document[f]("focusin", fitToKeyboard); // leaving a field is caught by the viewport resize as the keyboard closes
   const html = document.documentElement;
+  // The page behind the sheet cannot be focused, so the keyboard's ‹ › arrows only move between the sheet's fields.
+  for (const el of [$("#app"), $("nav.tabs")]) if (el) el.inert = on;
   // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
   if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
   else {
-    html.classList.remove("sheet-open", "kb-short");
+    html.classList.remove("sheet-open", "kb-short"); lastKb = 0;
     for (const v of ["--kb", "--vvh", "--vvtop", "--lock-y"]) html.style.removeProperty(v);
     window.scrollTo(0, lockedY);
   }
@@ -174,11 +191,14 @@ export function sheetSearchBody(s) {
   const row = f => `<button class="item" data-act="pick" data-src="${esc(f.source)}" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}</span>${f.own ? ownTag() : f.source === "generic" ? `<span class="tag">${t("search.tagGeneric")}</span>` : f.source === "recent" ? `<span class="tag">${t("search.tagRecent")}</span>` : f.source === "off" ? '<span class="tag">OFF</span>' : ""}</div>
     <div class="sub num">${f.brand ? esc(f.brand) + " · " : ""}${t("search.per100", { kcal: Math.round(f.kcal) })} · ${dots(f)}</div></div></button>`;
   if (results) list = results.length ? `<div class="results">${results.map(row).join("")}</div>` :
-    `<div class="empty">${t("search.nothing", { q: s.q })} <button class="btn" data-act="newFood" style="padding:4px 10px">${t("search.createFood")}</button></div>`;
+    `<div class="empty">${t("search.nothing", { q: s.q })}</div>`;
   else if (s.recent?.length) { const own = ownFoodIds(S.foods); list = `<p class="small muted" style="margin:4px 0">${t("search.recent")}</p><div class="results">${s.recent.map(e => row({ id: "r:" + e.name, name: e.name, ...e.per100, source: "recent", own: own.has(e.foodId) })).join("")}</div>`; }
   else list = `<p class="small muted">${t("search.intro", { n: GENERIC_COUNT })}</p>`;
+  // Create product is always offered, last, so a missing or wrong match is one tap away.
   return `${list}
-    ${offBlock(s, row)}`;
+    ${offBlock(s, row)}
+    <button class="btn block createfood" data-act="newFood">${t("foods.create")}</button>
+    <p class="small muted" style="margin:10px 0 0">${offCredit()}</p>`;
 }
 
 export function sheetAmount(s) {
@@ -192,7 +212,7 @@ export function sheetAmount(s) {
     <div class="stack">
       ${unit}
       <div class="grid2">
-        <div class="field"><label for="amt">${s.unit === "srv" ? t("amount.servingsLabel") : t("amount.qty")}</label><input id="amt" type="number" inputmode="decimal" min="0" step="any" value="${qty || ""}" data-autofocus></div>
+        <div class="field"><label for="amt">${s.unit === "srv" ? t("amount.servingsLabel") : t("amount.qty")}</label><input id="amt" enterkeyhint="done" type="number" inputmode="decimal" min="0" step="any" value="${qty || ""}" data-autofocus></div>
         <div class="field"><label for="mealSel">${t("amount.meal")}</label><select id="mealSel">${meals().map(([k, l]) => `<option value="${k}" ${k === s.meal ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
       <div class="preview num" id="pv">${previewHTML(m)}</div>
@@ -232,20 +252,20 @@ export function sheetFood(s) {
       <p class="small muted" style="margin:0">${t("food.fromLabelHint")}</p>
       <div class="status ${s.err ? "err" : ""}">${esc(s.status || "")}</div>
       ${!s.id && s.matches?.length ? matchesBlock(s.matches) : ""}
-      <div class="field"><label for="f-name">${t("food.name")}</label><input id="f-name" type="text" required value="${v("name")}" placeholder="${t("food.namePlaceholder")}"></div>
+      <div class="field"><label for="f-name">${t("food.name")}</label><input id="f-name" enterkeyhint="next" type="text" required value="${v("name")}" placeholder="${t("food.namePlaceholder")}"></div>
       <div class="grid2">
-        <div class="field"><label for="f-brand">${t("food.brand")}</label><input id="f-brand" type="text" value="${v("brand")}"></div>
+        <div class="field"><label for="f-brand">${t("food.brand")}</label><input id="f-brand" enterkeyhint="next" type="text" value="${v("brand")}"></div>
         <div class="field"><label for="f-barcode">${t("food.barcode")}</label>
-          <div class="inrow"><input id="f-barcode" type="text" inputmode="numeric" value="${v("barcode")}"><button type="button" class="btn iconbtn" data-act="scanIntoForm" aria-label="${t("food.scanBarcode")}" title="${t("food.scanBarcode")}">${ICON.scan}</button></div></div>
+          <div class="inrow"><input id="f-barcode" enterkeyhint="next" type="text" inputmode="numeric" value="${v("barcode")}"><button type="button" class="btn iconbtn" data-act="scanIntoForm" aria-label="${t("food.scanBarcode")}" title="${t("food.scanBarcode")}">${ICON.scan}</button></div></div>
       </div>
       <p class="small muted" style="margin:0">${t("food.per100")}</p>
       <div class="grid4">
-        <div class="field"><label for="f-kcal">${t("unit.kcal")}</label><input id="f-kcal" type="number" step="any" min="0" required value="${v("kcal")}"></div>
-        <div class="field"><label for="f-protein">${t("macro.protein")}</label><input id="f-protein" type="number" step="any" min="0" required value="${v("protein")}"></div>
-        <div class="field"><label for="f-fat">${t("macro.fat")}</label><input id="f-fat" type="number" step="any" min="0" required value="${v("fat")}"></div>
-        <div class="field"><label for="f-carbs">${t("macro.carbsShort")}</label><input id="f-carbs" type="number" step="any" min="0" required value="${v("carbs")}"></div>
+        <div class="field"><label for="f-kcal">${t("unit.kcal")}</label><input id="f-kcal" enterkeyhint="next" type="number" step="any" min="0" required value="${v("kcal")}"></div>
+        <div class="field"><label for="f-protein">${t("macro.protein")}</label><input id="f-protein" enterkeyhint="next" type="number" step="any" min="0" required value="${v("protein")}"></div>
+        <div class="field"><label for="f-fat">${t("macro.fat")}</label><input id="f-fat" enterkeyhint="next" type="number" step="any" min="0" required value="${v("fat")}"></div>
+        <div class="field"><label for="f-carbs">${t("macro.carbsShort")}</label><input id="f-carbs" enterkeyhint="next" type="number" step="any" min="0" required value="${v("carbs")}"></div>
       </div>
-      <div class="field"><label for="f-serving">${t("food.serving")}</label><input id="f-serving" type="number" step="any" min="0" value="${v("serving")}" placeholder="${t("food.servingPlaceholder")}"></div>
+      <div class="field"><label for="f-serving">${t("food.serving")}</label><input id="f-serving" enterkeyhint="done" type="number" step="any" min="0" value="${v("serving")}" placeholder="${t("food.servingPlaceholder")}"></div>
       <button class="btn primary" type="submit">${s.id ? t("food.save") : s.meal ? t("food.saveAndAmount") : t("food.save")}</button>
       ${s.id ? `<button type="button" class="btn danger" data-act="${s.confirmDel ? "delFood" : "askDelFood"}">${s.confirmDel ? t("common.confirmDelete") : t("food.delete")}</button>` : ""}
       ${s.meal ? `<button type="button" class="btn" data-act="back">${t("common.back")}</button>` : ""}
@@ -288,6 +308,5 @@ export function offBlock(s, row) {
   // Translating the query to Polish costs an AI call, so it is offered, never done by itself.
   if (s.offFor === q && !s.offBusy && s.offResults && !s.offTranslated && canTranslate(q)) h += `<button class="btn block" data-act="offPolish">${t("off.searchPolish")}</button>`;
   if (s.offFor === q && !s.offBusy && (s.offResults || s.offErr)) h += aiFallback(s);
-  h += `<p class="small muted" style="margin:0">${offCredit()}</p></div>`;
-  return h;
+  return h + `</div>`;
 }
