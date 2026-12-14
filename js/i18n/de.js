@@ -217,7 +217,6 @@ export const de = {
   "food.labelFailed": "Das Etikett konnte nicht gelesen werden.",
 
   "scan.hint": "Richte die Kamera auf den Barcode. Der Winkel ist egal.",
-  "scan.photoInstead": "Stattdessen ein Foto machen",
   "scan.cancel": "Abbrechen",
   "scan.decoding": "Barcode wird erkannt…",
   "scan.askAI": "Die Striche waren nicht lesbar, {provider} liest die Ziffern…",

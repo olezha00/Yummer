@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { detectLang, DICTS, I18N, setLang, t } from "../js/i18n.js";
 import { genericFoods, GENERIC_ROWS, mealLabel } from "../js/data/foods.js";
-import { dateLabel, today } from "../js/util.js";
+import { dateLabel, dateSub, shift, today } from "../js/util.js";
 
 test("device language picks the first supported one", () => {
   assert.equal(detectLang(["pl-PL", "en-US"]), "pl");
@@ -61,4 +61,14 @@ test("macro badge letters are one distinct letter each, Б/Ж/У in Russian", ()
     assert.equal(new Set(letters).size, 3, lang);
   }
   assert.deepEqual(["protein", "fat", "carbs"].map(k => DICTS.ru[`macro.${k}Letter`]), ["Б", "Ж", "У"]);
+});
+
+test("dateSub writes out the date under Today, Yesterday and Tomorrow only", () => {
+  setLang("en");
+  const td = today(), long = k => new Date(k + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  assert.equal(dateSub(td), long(td));
+  assert.equal(dateSub(shift(td, -1)), long(shift(td, -1)));
+  assert.equal(dateSub(shift(td, 1)), long(shift(td, 1)));
+  assert.equal(dateSub(shift(td, 2)), "");
+  setLang("auto");
 });

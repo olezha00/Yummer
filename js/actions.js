@@ -22,10 +22,10 @@ export function pickPhoto(purpose) {
   inp.click();
 }
 
-/** Where a scanned code goes: "search" looks the product up, "form" fills the barcode field of the product form. */
-let scanTarget = "search";
+/** Opens the camera; `target` is where a scanned code goes: "search" looks the product up, "form" fills the
+ *  barcode field of the product form. Without a camera it falls back to a photo. */
 export function openScanner(target) {
-  scanTarget = target; ui.sheet.status = "";
+  ui.sheet.status = "";
   startScanner({ onCode: c => { if (ui.sheet) target === "form" ? codeIntoForm(c) : handleCode(c); },
     onPhoto: () => pickPhoto(target === "form" ? "scanForm" : "scan"), onError: msg => setStatus(msg, true) });
 }
@@ -277,6 +277,7 @@ export function bindEvents() {
       case "day": S.date = shift(S.date, +b.dataset.d); render(); watchDay(); break;
       case "calToggle": S.calMonth = S.calMonth ? null : S.date.slice(0, 7); render(); $(".datenav .cal")?.focus(); break;
       case "calMonth": S.calMonth = shiftMonth(S.calMonth, +b.dataset.n); render(); $(`#calpop [data-act="calMonth"][data-n="${+b.dataset.n}"]`)?.focus(); break;
+      case "calToday": { const td = today(); S.calMonth = td.slice(0, 7); const moved = S.date !== td; S.date = td; render(); if (moved) watchDay(); $(".calpop .sel")?.focus(); break; } // stays open on this month
       case "calDay": { const k = pickedDate(b.dataset.k); S.calMonth = null; if (k && k !== S.date) { S.date = k; render(); watchDay(); } else render(); break; }
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
@@ -335,7 +336,6 @@ export function bindEvents() {
       case "scan": openScanner("search"); break;
       case "scanIntoForm": ui.sheet.food = readFoodForm(); openScanner("form"); break;
       case "scanClose": stopScanner(); break;
-      case "scanPhoto": stopScanner(); pickPhoto(scanTarget === "form" ? "scanForm" : "scan"); break;
       case "editValues": {
         // A product found by barcode (saved, or from Open Food Facts): correct its values before adding it.
         const s = ui.sheet, f = s.food, back = { ...s };

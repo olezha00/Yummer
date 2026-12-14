@@ -22,6 +22,11 @@ export function dateLabel(k) {
   if (k === td) return tText("day.today"); if (k === shift(td, -1)) return tText("day.yesterday"); if (k === shift(td, 1)) return tText("day.tomorrow");
   return fromKey(k).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
 }
+/* The date written out ("14 December"), shown under Today, Yesterday and Tomorrow; other days already show their date. */
+export function dateSub(k) {
+  const td = today();
+  return [td, shift(td, -1), shift(td, 1)].includes(k) ? fromKey(k).toLocaleDateString(locale(), { day: "numeric", month: "long" }) : "";
+}
 export const scale = (f, g) => ({ kcal: f.kcal * g / 100, protein: f.protein * g / 100, fat: f.fat * g / 100, carbs: f.carbs * g / 100 });
 export const uidLocal = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 export const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ł/g, "l");
@@ -55,6 +60,9 @@ export function revealDelta(fieldTop, fieldBottom, viewTop, viewBottom, margin =
   if (fieldBottom > bottom) return Math.round(Math.min(fieldBottom - bottom, fieldTop - top));
   return 0;
 }
+/* Height of a form sheet while the keyboard (`cover` px tall) slides over it: its own height, but at least
+   tall enough to show `shown` px above the keyboard, and never more than 88% of the screen. */
+export const sheetHeight = (own, cover, screen, shown = 220) => Math.round(Math.max(own, Math.min(cover + shown, 0.88 * screen)));
 /* Weeks of the month (`month` 1–12) for a calendar that starts on Monday: rows of 7 date keys, with null
    for the days of the next or previous month. */
 export function monthGrid(year, month) {

@@ -4,16 +4,16 @@ import { AI } from "../services/ai.js";
 import { canTranslate } from "../services/off.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, revealDelta, scale } from "../util.js";
+import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, revealDelta, scale, sheetHeight } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
 export function closeSheet() { ui.sheet = null; shown = null; $("#sheetRoot").innerHTML = ""; trackKeyboard(false); }
 let shown = null; // the sheet object currently on screen
 
-/* With the keyboard open, iOS keeps the layout viewport full height, so a sheet fixed to the bottom
-   sits partly under the keyboard. Forms are lifted above it (--kb). The search sheet stays put: its list
-   runs on behind the keyboard. */
+/* The keyboard slides over the sheet, as in iOS apps: every sheet stays where it is and the keyboard covers
+   its lower part. The sheet keeps its height (locked in px while the keyboard is up) and gets bottom padding
+   as tall as the covered part (--kbpad), so any field can be scrolled up above the keyboard. */
 let lastKb = 0;
 function fitToKeyboard(ev) {
   const vv = window.visualViewport, st = document.documentElement.style;
@@ -24,13 +24,28 @@ function fitToKeyboard(ev) {
   const zoomed = Math.abs((vv.scale || 1) - 1) >= 0.01; // a pinch-zoom pan is not a keyboard pan
   st.setProperty("--vvtop", (zoomed ? 0 : Math.max(0, vv.offsetTop)) + "px");
   const a = document.activeElement; // pinch-zoom also shrinks the visual viewport: only a focused field means a keyboard
-  const open = kb > 80 && !zoomed && !!a?.closest?.(".sheet") && keepsKeyboard(a);
+  // The sheet moves down with the visible area (--vvtop), so the keyboard covers layout height − visible height
+  // of it, whether or not iOS has panned (keyboardInset subtracts the pan, so it is not used here).
+  const html = document.documentElement, cover = Math.max(0, html.clientHeight - vv.height);
+  const open = cover > 80 && !zoomed && !!a?.closest?.(".sheet") && keepsKeyboard(a);
   // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
-  const short = open && vv.height < 0.45 * document.documentElement.clientHeight;
-  document.documentElement.classList.toggle("kb-short", short);
+  const short = open && vv.height < 0.45 * html.clientHeight;
+  html.classList.toggle("kb-short", short);
+  const panel = document.querySelector("#sheetRoot .sheet:not(.tall) .panel");
+  if (panel && open) {
+    // Its own height is measured once, without the padding (a redraw with the keyboard up still has kb-open);
+    // a sheet shorter than the keyboard grows just enough to stay partly in view above it.
+    if (!panel.dataset.h || panel.dataset.w !== String(html.clientWidth)) {
+      html.classList.remove("kb-open"); panel.style.height = "";
+      panel.dataset.h = panel.offsetHeight; panel.dataset.w = html.clientWidth; // measured again after a rotation
+    }
+    panel.style.height = sheetHeight(+panel.dataset.h, cover, html.clientHeight) + "px";
+  } else if (panel?.dataset.h) { panel.style.height = ""; delete panel.dataset.h; delete panel.dataset.w; }
+  st.setProperty("--kbpad", (open ? cover : 0) + "px");
+  html.classList.toggle("kb-open", open);
   // Only when focus moves or the keyboard changes size, so scrolling the form while typing is left alone.
-  if (open && (ev?.type === "focusin" || Math.abs(kb - lastKb) > 40)) requestAnimationFrame(() => revealField(a));
-  lastKb = kb;
+  if (open && (ev?.type === "focusin" || Math.abs(cover - lastKb) > 40)) requestAnimationFrame(() => revealField(a));
+  lastKb = open ? cover : 0;
 }
 /* Scrolls the sheet so the field being typed in sits above the keyboard. iOS's own scrolling moves the
    page, which is pinned behind a sheet, so after the ‹ › arrows or Return move to the next field it could
@@ -97,8 +112,8 @@ function trackKeyboard(on) {
   // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
   if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
   else {
-    html.classList.remove("sheet-open", "kb-short"); lastKb = 0;
-    for (const v of ["--kb", "--vvh", "--vvtop", "--lock-y"]) html.style.removeProperty(v);
+    html.classList.remove("sheet-open", "kb-short", "kb-open"); lastKb = 0;
+    for (const v of ["--kb", "--kbpad", "--vvh", "--vvtop", "--lock-y"]) html.style.removeProperty(v);
     window.scrollTo(0, lockedY);
   }
 }
@@ -143,12 +158,13 @@ export function renderSheet() {
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); } // a closed keyboard stays closed
   if (s.step === "search") watchSearchHead(root);
+  else fitToKeyboard(); // a redraw while typing: the new panel needs its height locked again
 }
 
 export function sheetSearch(s) {
   return `<h3>${t("search.add", { meal: mealLabel(s.meal) })}${closeBtn()}</h3>
     <div class="shead" id="shead" data-seq="${s.statusSeq || 0}">
-    <input type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocorrect="on" spellcheck="true" enterkeyhint="search" data-autofocus>
+    <input autocomplete="off" type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocorrect="on" spellcheck="true" enterkeyhint="search" data-autofocus>
     <div class="tools">
     <button class="tool" data-act="scan">${ICON.scan}${t("search.scan")}</button>
     <button class="tool" data-act="labelPhoto">${ICON.label}${t("search.labelPhoto")}</button>
@@ -212,7 +228,7 @@ export function sheetAmount(s) {
     <div class="stack">
       ${unit}
       <div class="grid2">
-        <div class="field"><label for="amt">${s.unit === "srv" ? t("amount.servingsLabel") : t("amount.qty")}</label><input id="amt" enterkeyhint="done" type="number" inputmode="decimal" min="0" step="any" value="${qty || ""}" data-autofocus></div>
+        <div class="field"><label for="amt">${s.unit === "srv" ? t("amount.servingsLabel") : t("amount.qty")}</label><input autocomplete="off" id="amt" enterkeyhint="done" type="number" inputmode="decimal" min="0" step="any" value="${qty || ""}" data-autofocus></div>
         <div class="field"><label for="mealSel">${t("amount.meal")}</label><select id="mealSel">${meals().map(([k, l]) => `<option value="${k}" ${k === s.meal ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
       <div class="preview num" id="pv">${previewHTML(m)}</div>
@@ -231,7 +247,7 @@ export function sheetAI(s) {
   return `<h3>${t("describe.title")}${closeBtn()}</h3>
     <div class="stack">
       <div class="field"><label for="aitext">${t("describe.label")}</label>
-        <textarea id="aitext" placeholder="${t("describe.placeholder")}" data-autofocus>${esc(s.text || "")}</textarea></div>
+        <textarea id="aitext" autocomplete="off" placeholder="${t("describe.placeholder")}" data-autofocus>${esc(s.text || "")}</textarea></div>
       <button class="btn primary" data-act="runAI" ${s.busy ? "disabled" : ""}>${s.busy ? t("describe.busy") : items.length ? t("describe.again") : t("describe.run")}</button>
       <div class="status ${s.err ? "err" : ""}">${esc(s.status || "")}</div>
       ${items.length ? `<div class="list aiitems">${items.map((e, i) => `<div class="item"><div class="main"><div class="name">${esc(e.name)}</div><div class="sub num">${fm(e.grams)} ${t("unit.g")} · ${dots(e)}</div></div>
@@ -243,6 +259,7 @@ export function sheetAI(s) {
     </div>`;
 }
 
+/* Field ids avoid words like "name" or "brand", which make Safari offer contact AutoFill. */
 export function sheetFood(s) {
   const f = s.food || {};
   const v = k => f[k] == null ? "" : esc(f[k]);
@@ -252,20 +269,20 @@ export function sheetFood(s) {
       <p class="small muted" style="margin:0">${t("food.fromLabelHint")}</p>
       <div class="status ${s.err ? "err" : ""}">${esc(s.status || "")}</div>
       ${!s.id && s.matches?.length ? matchesBlock(s.matches) : ""}
-      <div class="field"><label for="f-name">${t("food.name")}</label><input id="f-name" enterkeyhint="next" type="text" required value="${v("name")}" placeholder="${t("food.namePlaceholder")}"></div>
+      <div class="field"><label for="f-title">${t("food.name")}</label><input autocomplete="off" id="f-title" enterkeyhint="next" type="text" required value="${v("name")}" placeholder="${t("food.namePlaceholder")}"></div>
       <div class="grid2">
-        <div class="field"><label for="f-brand">${t("food.brand")}</label><input id="f-brand" enterkeyhint="next" type="text" value="${v("brand")}"></div>
+        <div class="field"><label for="f-maker">${t("food.brand")}</label><input autocomplete="off" id="f-maker" enterkeyhint="next" type="text" value="${v("brand")}"></div>
         <div class="field"><label for="f-barcode">${t("food.barcode")}</label>
-          <div class="inrow"><input id="f-barcode" enterkeyhint="next" type="text" inputmode="numeric" value="${v("barcode")}"><button type="button" class="btn iconbtn" data-act="scanIntoForm" aria-label="${t("food.scanBarcode")}" title="${t("food.scanBarcode")}">${ICON.scan}</button></div></div>
+          <div class="inrow"><input autocomplete="off" id="f-barcode" enterkeyhint="next" type="text" inputmode="numeric" value="${v("barcode")}"><button type="button" class="btn iconbtn" data-act="scanIntoForm" aria-label="${t("food.scanBarcode")}" title="${t("food.scanBarcode")}">${ICON.scan}</button></div></div>
       </div>
       <p class="small muted" style="margin:0">${t("food.per100")}</p>
       <div class="grid4">
-        <div class="field"><label for="f-kcal">${t("unit.kcal")}</label><input id="f-kcal" enterkeyhint="next" type="number" step="any" min="0" required value="${v("kcal")}"></div>
-        <div class="field"><label for="f-protein">${t("macro.protein")}</label><input id="f-protein" enterkeyhint="next" type="number" step="any" min="0" required value="${v("protein")}"></div>
-        <div class="field"><label for="f-fat">${t("macro.fat")}</label><input id="f-fat" enterkeyhint="next" type="number" step="any" min="0" required value="${v("fat")}"></div>
-        <div class="field"><label for="f-carbs">${t("macro.carbsShort")}</label><input id="f-carbs" enterkeyhint="next" type="number" step="any" min="0" required value="${v("carbs")}"></div>
+        <div class="field"><label for="f-kcal">${t("unit.kcal")}</label><input autocomplete="off" id="f-kcal" enterkeyhint="next" type="number" step="any" min="0" required value="${v("kcal")}"></div>
+        <div class="field"><label for="f-protein">${t("macro.protein")}</label><input autocomplete="off" id="f-protein" enterkeyhint="next" type="number" step="any" min="0" required value="${v("protein")}"></div>
+        <div class="field"><label for="f-fat">${t("macro.fat")}</label><input autocomplete="off" id="f-fat" enterkeyhint="next" type="number" step="any" min="0" required value="${v("fat")}"></div>
+        <div class="field"><label for="f-carbs">${t("macro.carbsShort")}</label><input autocomplete="off" id="f-carbs" enterkeyhint="next" type="number" step="any" min="0" required value="${v("carbs")}"></div>
       </div>
-      <div class="field"><label for="f-serving">${t("food.serving")}</label><input id="f-serving" enterkeyhint="done" type="number" step="any" min="0" value="${v("serving")}" placeholder="${t("food.servingPlaceholder")}"></div>
+      <div class="field"><label for="f-serving">${t("food.serving")}</label><input autocomplete="off" id="f-serving" enterkeyhint="done" type="number" step="any" min="0" value="${v("serving")}" placeholder="${t("food.servingPlaceholder")}"></div>
       <button class="btn primary" type="submit">${s.id ? t("food.save") : s.meal ? t("food.saveAndAmount") : t("food.save")}</button>
       ${s.id ? `<button type="button" class="btn danger" data-act="${s.confirmDel ? "delFood" : "askDelFood"}">${s.confirmDel ? t("common.confirmDelete") : t("food.delete")}</button>` : ""}
       ${s.meal ? `<button type="button" class="btn" data-act="back">${t("common.back")}</button>` : ""}
@@ -283,7 +300,7 @@ function matchesBlock(list) {
 export function readFoodForm() {
   const g = id => $("#" + id)?.value.trim();
   const n = id => { const x = parseFloat(String(g(id) || "").replace(",", ".")); return isFinite(x) ? x : null; };
-  return { name: g("f-name"), brand: g("f-brand") || null, barcode: (g("f-barcode") || "").replace(/\D/g, "") || null,
+  return { name: g("f-title"), brand: g("f-maker") || null, barcode: (g("f-barcode") || "").replace(/\D/g, "") || null,
     kcal: n("f-kcal"), protein: n("f-protein"), fat: n("f-fat"), carbs: n("f-carbs"), serving: n("f-serving") };
 }
 
