@@ -64,8 +64,8 @@ function touchStart(ev) {
   if (ev.touches.length !== 1) { inSheet = false; tapTarget = null; return; } // a pinch never closes the keyboard
   touchY = startY = ev.touches[0]?.clientY ?? 0;
   const el = ev.target;
-  // Only the Add food search sheet closes the keyboard on taps and scrolls. Form sheets sit on top of the
-  // keyboard, and closing it there would drop the sheet under the finger.
+  // Only the Add food search sheet closes the keyboard on taps and scrolls. Form sheets keep it while the
+  // fields are scrolled above it; Done on the keyboard closes it.
   inSheet = !!el.closest?.(".sheet.tall") && !document.documentElement.classList.contains("kb-short");
   onField = keepsKeyboard(el);
   startScroll = el.closest?.(".sheet .panel")?.scrollTop ?? 0;
@@ -143,7 +143,7 @@ export function renderSheet() {
   else if (s.step === "editEntry") inner = sheetAmount(s);
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
   const selStart = keepFocus ? document.activeElement.selectionStart : null;
-  root.innerHTML = `<div class="scrim"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel">${inner}</div></div>`;
+  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel">${inner}</div></div>`;
   const kept = keepFocus && document.getElementById(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); } // a closed keyboard stays closed
