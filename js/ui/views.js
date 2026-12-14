@@ -84,8 +84,8 @@ export function foodsBody() {
     <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button>`).join("")}</div>`;
 }
 
-/* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (same rule as
-   the Add food sheet, stickyHeadState in util.js). One window listener; it finds the current #fhead each time,
+/* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (its own rule,
+   stickyHeadState in util.js, not the Add food sheet's headState). One window listener; it finds the current #fhead each time,
    since render() rebuilds it. Layout is measured in measureFoodsHead(), so a scroll only reads scrollY.
    Scrolls while a sheet locks the page, and the jump back when it closes, do not count. */
 let foodsHead = { shown: true, anchor: 0 }, headStart = 0, headHeight = 0, maxY = 0, afterLock = false;

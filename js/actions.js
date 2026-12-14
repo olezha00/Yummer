@@ -185,7 +185,8 @@ export function entryFromFood(f, grams, meal, date = S.date) {
     per100: { kcal: +f.kcal, protein: +f.protein, fat: +f.fat, carbs: +f.carbs, serving: f.serving || null },
     foodId: f.source === "mine" ? f.id : null };
 }
-export async function safe(p, ok) { try { await p; if (ok) toast(ok); } catch (e) { toast(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); } }
+/** Waits for a save and shows `ok`, or the error; true when it worked. */
+export async function safe(p, ok) { try { await p; if (ok) toast(ok); return true; } catch (e) { toast(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); return false; } }
 
 
 /* ---------- Settings actions ---------- */
@@ -304,8 +305,8 @@ export function bindEvents() {
         const meal = $("#mealSel").value; const e = entryFromFood(ui.sheet.food, grams, meal, ui.sheet.forToday ? today() : S.date); // from My foods: today, read when added
         const fd = ui.sheet.food; closeSheet();
         if (fd.source === "off" && !S.foods.some(x => x.barcode === fd.barcode)) { const { id, source, ...keep } = fd; try { const nid = await Data.addFood({ ...keep, source: "off" }); e.foodId = nid; } catch {} }
-        await safe(Data.addEntry(e), tText("amount.added", { name: e.name, meal: mealLabel(meal) }));
-        if (e.date !== S.date) { S.date = e.date; render(); watchDay(); } // the Diary then shows the day it went to
+        const added = await safe(Data.addEntry(e), tText("amount.added", { name: e.name, meal: mealLabel(meal) }));
+        if (added && e.date !== S.date) { S.date = e.date; render(); watchDay(); } // the Diary then shows the day it went to
         break;
       }
       case "editEntry": {
@@ -370,9 +371,15 @@ export function bindEvents() {
         const id = ui.sheet.id, form = readFoodForm();
         if (!form.name || [form.kcal, form.protein, form.fat, form.carbs].some(x => x == null)) { ui.sheet.food = form; return setStatus(tText("food.fillAll"), true); }
         const saved = S.foods.find(x => x.id === id); if (!saved) return;
-        // Values changed in the form are saved first, so the entry uses what is on screen.
-        if (["name", "brand", "barcode", "kcal", "protein", "fat", "carbs", "serving"].some(k => (form[k] ?? null) !== (saved[k] ?? null))) {
-          try { await Data.updateFood(id, form); } catch (err) { ui.sheet.food = form; return setStatus(tText("common.saveFailed", { msg: err?.message || tText("common.tryAgain") }), true); }
+        // Values changed in the form are saved first, so the entry uses what is on screen. The saved record is
+        // read the way readFoodForm reads the form, so an unchanged product is not written again.
+        const same = (k, v) => { const w = saved[k]; return typeof v === "number" ? v === +w : (v ?? null) === ((w == null ? "" : String(w).trim()) || null); };
+        if (!["name", "brand", "barcode", "kcal", "protein", "fat", "carbs", "serving"].every(k => same(k, form[k]))) {
+          const q0 = S.foodsQ;
+          if (S.foodsQ && !searchFoods([form], S.foodsQ).length) S.foodsQ = ""; // so My foods still shows it, as Save does
+          try { await Data.updateFood(id, form); }
+          catch (err) { if (S.foodsQ !== q0) { S.foodsQ = q0; render(); } if (ui.sheet?.id === id) { ui.sheet.food = form; setStatus(tText("common.saveFailed", { msg: err?.message || tText("common.tryAgain") }), true); } return; }
+          if (ui.sheet?.step !== "food" || ui.sheet.id !== id) return; // closed meanwhile
         }
         const f = S.foods.find(x => x.id === id) || { ...saved, ...form };
         openSheet({ ...amountSheet({ ...f, source: "mine" }, mealForHour(new Date().getHours())), forToday: true, backTo: { fromFoods: id } });
