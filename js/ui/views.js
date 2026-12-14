@@ -78,12 +78,11 @@ export function viewFoods() {
 }
 
 export function foodsBody() {
-  const sorted = sortFoods(S.foods, S.foodsSort);
-  const foods = searchFoods(sorted, S.foodsQ);
+  const foods = sortFoods(searchFoods(S.foods, S.foodsQ), S.foodsSort, locale()); // the chosen order, also while searching
   if (!foods.length) return `<div class="card empty">${t("foods.nothing", { q: S.foodsQ.trim() })}</div>`;
   // Tapping a product edits it; the "+" after its calories adds it to today's diary.
   return `<div class="list">${foods.map(f => `<div class="frow"><button class="item" data-act="editFood" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</span>${isOwnFood(f) ? ownTag() : ""}</div>
-    <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button><button class="fadd" data-act="foodAdd" data-id="${esc(f.id)}" aria-label="${t("foods.addAria", { name: f.name })}">+</button></div>`).join("")}</div>`;
+    <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button><button class="fadd" data-act="foodAdd" data-id="${esc(f.id)}" aria-label="${t("foods.addAria", { name: f.name })}"></button></div>`).join("")}</div>`;
 }
 
 /* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (its own rule,

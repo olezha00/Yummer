@@ -225,7 +225,7 @@ export function sheetAmount(s) {
       <p class="small muted">${t("amount.per100", { kcal: Math.round(f.kcal), protein: fm(f.protein), fat: fm(f.fat), carbs: fm(f.carbs) })}</p>
       ${!isEdit && (f.source === "mine" || f.source === "off") ? `<button class="btn block" data-act="editValues">${t("amount.editValues")}</button>` : ""}
       <button class="btn primary block" data-act="${isEdit ? "saveEntry" : "addEntry"}">${isEdit ? t("common.save") : t("amount.add")}</button>
-      ${isEdit ? `<button class="btn danger block" data-act="${s.confirmDel ? "delEntry" : "askDel"}">${s.confirmDel ? t("common.confirmDelete") : t("amount.delete")}</button>` : `<button class="btn block" data-act="back">${s.backTo ? t("common.backOnly") : t("common.back")}</button>`}
+      ${isEdit ? `<button class="btn danger block" data-act="${s.confirmDel ? "delEntry" : "askDel"}">${s.confirmDel ? t("common.confirmDelete") : t("amount.delete")}</button>` : s.backTo?.close ? "" : `<button class="btn block" data-act="back">${s.backTo ? t("common.backOnly") : t("common.back")}</button>`}
     </div>`;
 }
 export const previewHTML = m => `<div><b>${Math.round(m.kcal)}</b><span>${t("unit.kcal")}</span></div><div><b style="color:var(--protein-ink)">${fm(m.protein)}</b><span>${t("macro.proteinShort")}</span></div><div><b style="color:var(--fat-ink)">${fm(m.fat)}</b><span>${t("macro.fatShort")}</span></div><div><b style="color:var(--carbs-ink)">${fm(m.carbs)}</b><span>${t("macro.carbsShort")}</span></div>`;
