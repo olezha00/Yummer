@@ -277,6 +277,7 @@ export function bindEvents() {
       case "day": S.date = shift(S.date, +b.dataset.d); render(); watchDay(); break;
       case "calToggle": S.calMonth = S.calMonth ? null : S.date.slice(0, 7); render(); $(".datenav .cal")?.focus(); break;
       case "calMonth": S.calMonth = shiftMonth(S.calMonth, +b.dataset.n); render(); $(`#calpop [data-act="calMonth"][data-n="${+b.dataset.n}"]`)?.focus(); break;
+      case "calToday": { const td = today(); S.calMonth = td.slice(0, 7); const moved = S.date !== td; S.date = td; render(); if (moved) watchDay(); $(".calpop .sel")?.focus(); break; } // stays open on this month
       case "calDay": { const k = pickedDate(b.dataset.k); S.calMonth = null; if (k && k !== S.date) { S.date = k; render(); watchDay(); } else render(); break; }
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;

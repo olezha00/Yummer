@@ -61,7 +61,7 @@ export function calendar(ym) {
   return `<div class="calpop" id="calpop" role="group" aria-label="${t("day.pick")}">
     <div class="calhead"><button data-act="calMonth" data-n="-1" aria-label="${t("cal.prevMonth")}">‹</button><b>${esc(title)}</b><button data-act="calMonth" data-n="1" aria-label="${t("cal.nextMonth")}">›</button></div>
     <div class="calgrid">${wd.map(d => `<span class="wd">${esc(d)}</span>`).join("")}${monthGrid(y, m).flat().map(cell).join("")}</div>
-    ${S.date !== td || ym !== td.slice(0, 7) ? `<button class="caltoday" data-act="calDay" data-k="${td}">${t("day.today")}</button>` : ""}
+    ${S.date !== td || ym !== td.slice(0, 7) ? `<button class="caltoday" data-act="calToday">${t("day.today")}</button>` : ""}
   </div>`;
 }
 
@@ -187,7 +187,7 @@ export function render() {
   const fbody = fq && fq.value === S.foodsQ ? document.getElementById("fbody") : null; // a cleared search redraws all
   if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); renderTabs(); return; }
   const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" ? `<div class="datenav">
-    <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}${dateSub(S.date) ? `<small>${esc(dateSub(S.date))}</small>` : ""}</div>
+    <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}${dateSub(S.date) ? ` <small>${esc(dateSub(S.date))}</small>` : ""}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
     <button class="cal" data-act="calToggle" aria-label="${t("day.pick")}" aria-expanded="${!!S.calMonth}"${S.calMonth ? ' aria-controls="calpop"' : ""}>${CAL}</button></div>${S.calMonth ? calendar(S.calMonth) : ""}` : ""}</header>`;
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();

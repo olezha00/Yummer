@@ -29,13 +29,16 @@ function fitToKeyboard(ev) {
   const short = open && vv.height < 0.45 * document.documentElement.clientHeight;
   document.documentElement.classList.toggle("kb-short", short);
   // The sheet moves down with the visible area (--vvtop), so the keyboard covers layout height − visible height of it.
-  st.setProperty("--kbpad", (open ? Math.max(0, document.documentElement.clientHeight - vv.height) : 0) + "px");
-  const panel = document.querySelector("#sheetRoot .sheet:not(.tall) .panel");
+  const html = document.documentElement, panel = document.querySelector("#sheetRoot .sheet:not(.tall) .panel");
   if (panel) {
-    if (open && !panel.style.height) panel.style.height = panel.offsetHeight + "px"; // the padding must not make it grow upwards
+    // Lock the height without the padding (a redraw with the keyboard up still has kb-open), so it does not grow upwards.
+    if (open && !panel.style.height) { html.classList.remove("kb-open"); panel.style.height = panel.offsetHeight + "px"; }
     else if (!open && panel.style.height) panel.style.height = "";
   }
-  document.documentElement.classList.toggle("kb-open", open);
+  // Never more padding than the panel can use, or a short sheet on a short screen turns mostly blank.
+  const cover = Math.max(0, html.clientHeight - vv.height), cap = panel ? Math.max(0, panel.offsetHeight - 100) : cover;
+  st.setProperty("--kbpad", (open ? Math.min(cover, cap) : 0) + "px");
+  html.classList.toggle("kb-open", open);
   // Only when focus moves or the keyboard changes size, so scrolling the form while typing is left alone.
   if (open && (ev?.type === "focusin" || Math.abs(kb - lastKb) > 40)) requestAnimationFrame(() => revealField(a));
   lastKb = kb;
