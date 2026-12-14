@@ -198,7 +198,7 @@ export function sheetSearchBody(s) {
   return `${list}
     ${offBlock(s, row)}
     <button class="btn block createfood" data-act="newFood">${t("foods.create")}</button>
-    ${navigator.onLine ? `<p class="small muted" style="margin:10px 0 0">${offCredit()}</p>` : ""}`;
+    <p class="small muted" style="margin:10px 0 0">${offCredit()}</p>`;
 }
 
 export function sheetAmount(s) {

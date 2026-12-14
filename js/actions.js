@@ -268,16 +268,15 @@ export function bindEvents() {
 
   document.addEventListener("click", async ev => {
     const b = ev.target.closest("[data-act]");
-    // A tap anywhere outside the open calendar closes it.
-    // A tap anywhere outside the open calendar closes it; a tapped button still does its job (it reads only its data-*).
-    if (S.calMonth && !ev.target.closest(".calpop") && b?.dataset.act !== "calToggle") { S.calMonth = null; render(); }
+    // A tap anywhere outside the open calendar closes it, without a redraw, so the tapped button still does its job.
+    if (S.calMonth && !ev.target.closest(".calpop") && b?.dataset.act !== "calToggle") { S.calMonth = null; $("#calpop")?.remove(); $(".datenav .cal")?.setAttribute("aria-expanded", "false"); }
     if (!b) return;
     const act = b.dataset.act;
     switch (act) {
       case "tab": S.tab = b.dataset.tab; S.foodsQ = ""; S.calMonth = null; render(); window.scrollTo(0, 0); break;
       case "day": S.date = shift(S.date, +b.dataset.d); render(); watchDay(); break;
-      case "calToggle": S.calMonth = S.calMonth ? null : S.date.slice(0, 7); render(); break;
-      case "calMonth": S.calMonth = shiftMonth(S.calMonth, +b.dataset.n); render(); break;
+      case "calToggle": S.calMonth = S.calMonth ? null : S.date.slice(0, 7); render(); $(".datenav .cal")?.focus(); break;
+      case "calMonth": S.calMonth = shiftMonth(S.calMonth, +b.dataset.n); render(); $(`#calpop [data-act="calMonth"][data-n="${+b.dataset.n}"]`)?.focus(); break;
       case "calDay": { const k = pickedDate(b.dataset.k); S.calMonth = null; if (k && k !== S.date) { S.date = k; render(); watchDay(); } else render(); break; }
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;

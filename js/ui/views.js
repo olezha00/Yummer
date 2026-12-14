@@ -57,7 +57,7 @@ export function calendar(ym) {
   const [y, m] = ym.split("-").map(Number), td = today(), loc = locale();
   const title = new Date(y, m - 1, 1).toLocaleDateString(loc, { month: "long", year: "numeric" });
   const wd = [0, 1, 2, 3, 4, 5, 6].map(i => new Date(2024, 0, 1 + i).toLocaleDateString(loc, { weekday: "short" }).replace(".", "")); // 1 Jan 2024 is a Monday
-  const cell = k => !k ? `<span></span>` : `<button data-act="calDay" data-k="${k}" class="${k === S.date ? "sel" : ""}${k === td ? " today" : ""}"${k === S.date ? ' aria-current="date"' : ""} aria-label="${esc(fromKey(k).toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" }))}">${+k.slice(8)}</button>`;
+  const cell = k => !k ? `<span></span>` : `<button data-act="calDay" data-k="${k}" class="${k === S.date ? "sel" : ""}${k === td ? " today" : ""}"${k === S.date ? ' aria-pressed="true"' : ""}${k === td ? ' aria-current="date"' : ""} aria-label="${esc(fromKey(k).toLocaleDateString(loc, { day: "numeric", month: "long", year: "numeric" }))}">${+k.slice(8)}</button>`;
   return `<div class="calpop" id="calpop" role="group" aria-label="${t("day.pick")}">
     <div class="calhead"><button data-act="calMonth" data-n="-1" aria-label="${t("cal.prevMonth")}">‹</button><b>${esc(title)}</b><button data-act="calMonth" data-n="1" aria-label="${t("cal.nextMonth")}">›</button></div>
     <div class="calgrid">${wd.map(d => `<span class="wd">${esc(d)}</span>`).join("")}${monthGrid(y, m).flat().map(cell).join("")}</div>
@@ -189,9 +189,9 @@ export function render() {
   const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" ? `<div class="datenav">
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
-    <button class="cal" data-act="calToggle" aria-label="${t("day.pick")}" aria-expanded="${!!S.calMonth}" aria-controls="calpop">${CAL}</button></div>${S.calMonth ? calendar(S.calMonth) : ""}` : ""}</header>`;
+    <button class="cal" data-act="calToggle" aria-label="${t("day.pick")}" aria-expanded="${!!S.calMonth}"${S.calMonth ? ' aria-controls="calpop"' : ""}>${CAL}</button></div>${S.calMonth ? calendar(S.calMonth) : ""}` : ""}</header>`;
   const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
-  app.innerHTML = head + body; // the toast lives outside #app (index.html), so it still works while a sheet makes #app inert
+  app.innerHTML = head + body; // the toast lives outside #app (index.html), so inert under a sheet does not reach it
   if (active && S.tab === "settings") {
     const el = document.getElementById(active);
     if (el) el.focus();
