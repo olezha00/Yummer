@@ -53,8 +53,8 @@ export const en = {
   "diary.deleteEntry": "Delete “{name}”",
   "diary.addFood": "Add food",
   "diary.dialAria": "Eaten {eaten} of {goal} kcal",
-  "diary.left": "kcal left",
-  "diary.over": "kcal over",
+  "diary.left": "left",
+  "diary.over": "over",
 
   "foods.title": "My foods",
   "foods.intro": "Foods you created or photographed. Values per 100 g.",

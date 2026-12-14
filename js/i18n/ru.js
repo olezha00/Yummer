@@ -54,8 +54,8 @@ export const ru = {
   "diary.deleteEntry": "Удалить «{name}»",
   "diary.addFood": "Добавить продукт",
   "diary.dialAria": "Съедено {eaten} из {goal} ккал",
-  "diary.left": "ккал осталось",
-  "diary.over": "ккал сверх нормы",
+  "diary.left": "осталось",
+  "diary.over": "сверх нормы",
 
   "foods.title": "Мои продукты",
   "foods.intro": "Продукты, которые вы создали или сфотографировали. Значения на 100 г.",

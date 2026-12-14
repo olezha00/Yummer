@@ -14,7 +14,7 @@ export function dial(tot, g) {
   return `<div class="dial" role="img" aria-label="${t("diary.dialAria", { eaten: Math.round(tot.kcal), goal: g.kcal })}">
     <svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="${R}" fill="none" stroke="var(--sunk)" stroke-width="12"/>
     ${pct > 0 ? `<circle cx="66" cy="66" r="${R}" fill="none" stroke="${over ? "var(--warn)" : "var(--accent)"}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C * pct} ${C}"/>` : ""}</svg>
-    <div class="center"><div class="big num">${Math.abs(left)}</div><div class="small">${left >= 0 ? t("diary.left") : t("diary.over")}</div></div></div>`;
+    <div class="center"><div class="big num">${Math.abs(left)}</div><div class="small">${t("unit.kcal")}<br>${left >= 0 ? t("diary.left") : t("diary.over")}</div></div></div>`;
 }
 export function macroBar(label, key, tot, g, color) {
   const pct = g[key] ? Math.min(100, tot[key] / g[key] * 100) : 0;

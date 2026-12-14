@@ -53,8 +53,8 @@ export const pl = {
   "diary.deleteEntry": "Usuń „{name}”",
   "diary.addFood": "Dodaj produkt",
   "diary.dialAria": "Zjedzono {eaten} z {goal} kcal",
-  "diary.left": "kcal zostało",
-  "diary.over": "kcal ponad cel",
+  "diary.left": "zostało",
+  "diary.over": "ponad cel",
 
   "foods.title": "Moje produkty",
   "foods.intro": "Produkty utworzone przez Ciebie lub odczytane ze zdjęcia. Wartości na 100 g.",

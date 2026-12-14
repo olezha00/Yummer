@@ -153,7 +153,7 @@ export function renderSheet() {
   else if (s.step === "editEntry") inner = sheetAmount(s);
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
   const selStart = keepFocus ? document.activeElement.selectionStart : null;
-  root.innerHTML = `<div class="scrim" data-act="close"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div></div>`;
+  root.innerHTML = `<div class="scrim"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div></div>`;
   const kept = keepFocus && document.getElementById(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); } // a closed keyboard stays closed

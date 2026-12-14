@@ -65,10 +65,11 @@ test("macro badge letters are one distinct letter each, Б/Ж/У in Russian", ()
 
 test("dateSub writes out the date under Today, Yesterday and Tomorrow only", () => {
   setLang("en");
-  const td = today(), long = k => new Date(k + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  const td = today(), long = k => { const d = new Date(k + "T12:00"); return d.toLocaleDateString("en-GB", { day: "numeric", month: "long" }) + ", " + d.toLocaleDateString("en-GB", { weekday: "long" }); };
   assert.equal(dateSub(td), long(td));
   assert.equal(dateSub(shift(td, -1)), long(shift(td, -1)));
   assert.equal(dateSub(shift(td, 1)), long(shift(td, 1)));
   assert.equal(dateSub(shift(td, 2)), "");
+  assert.match(dateSub(td), /^\d{1,2} [A-Z][a-z]+, [A-Z][a-z]+day$/);
   setLang("auto");
 });

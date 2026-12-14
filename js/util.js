@@ -22,10 +22,12 @@ export function dateLabel(k) {
   if (k === td) return tText("day.today"); if (k === shift(td, -1)) return tText("day.yesterday"); if (k === shift(td, 1)) return tText("day.tomorrow");
   return fromKey(k).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
 }
-/* The date written out ("14 December"), shown under Today, Yesterday and Tomorrow; other days already show their date. */
+/* The date and weekday written out ("14 December, Monday"), shown under Today, Yesterday and Tomorrow; other days already show their date. */
 export function dateSub(k) {
   const td = today();
-  return [td, shift(td, -1), shift(td, 1)].includes(k) ? fromKey(k).toLocaleDateString(locale(), { day: "numeric", month: "long" }) : "";
+  if (![td, shift(td, -1), shift(td, 1)].includes(k)) return "";
+  const d = fromKey(k), loc = locale();
+  return d.toLocaleDateString(loc, { day: "numeric", month: "long" }) + ", " + d.toLocaleDateString(loc, { weekday: "long" });
 }
 export const scale = (f, g) => ({ kcal: f.kcal * g / 100, protein: f.protein * g / 100, fat: f.fat * g / 100, carbs: f.carbs * g / 100 });
 export const uidLocal = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);

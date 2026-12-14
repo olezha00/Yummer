@@ -1,4 +1,4 @@
-/* Layout: one phone-width column; sticky date bar, summary dial, meal lists, bottom tab bar; sheets slide up for adding food. */
+/* Layout: one phone-width column; sticky date bar, summary dial, meal lists, bottom tab bar; input sheets open full-screen. */
 :root {
   --bg: #f5f7f4;
   --surface: #ffffff;
@@ -45,7 +45,7 @@ button, input, select { font: inherit; color: inherit; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
 header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 12px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .brand { font-family: var(--display); font-weight: 700; font-size: 22px; letter-spacing: -0.01em; }
-.datenav { display: flex; align-items: center; gap: 4px; }
+.datenav { display: flex; align-items: center; gap: 4px; min-width: 0; }
 .datenav button { border: 0; background: var(--sunk); width: 34px; height: 34px; border-radius: 50%; cursor: pointer; font-size: 18px; line-height: 1; }
 .datenav .cal { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--sunk); border: 0; padding: 0; cursor: pointer; color: inherit; }
 .datenav .cal[aria-expanded="true"] { background: var(--accent); color: var(--accent-ink); }
@@ -62,8 +62,8 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 .calgrid button.today { color: var(--accent); font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .calgrid button.sel { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .caltoday { display: block; width: 100%; margin-top: 6px; padding: 6px; border: 0; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
-.datenav .label { min-width: 0; width: clamp(72px, 28vw, 104px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-weight: 600; font-size: 14px; line-height: 1.2; }
-.datenav .label small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.datenav .label { min-width: 0; width: clamp(72px, 36vw, 150px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-weight: 600; font-size: 14px; line-height: 1.2; }
+.datenav .label small { display: block; font-size: 10.5px; letter-spacing: -0.01em; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 
 .banner { background: var(--accent-soft); border-radius: var(--r); padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
 .banner.warn { background: color-mix(in srgb, var(--warn) 16%, var(--surface)); }
@@ -73,7 +73,7 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 .dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .dial .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
 .dial .big { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; }
-.dial .small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; }
+.dial .small { font-size: 11px; line-height: 1.25; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; max-width: 96px; } /* unit, then the word on its own line, inside the ring */
 .macros { display: grid; gap: 10px; min-width: 0; }
 .macro .row { display: flex; justify-content: space-between; font-size: 13px; gap: 6px; }
 .macro .row b { font-weight: 600; }
@@ -139,28 +139,29 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .empty { text-align: center; padding: 28px 12px; color: var(--muted); }
 
 /* Sheet */
-.scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .38); z-index: 20; }
+/* Input screens open full-screen: the scrim only paints the status-bar strip above the sheet. */
+.scrim { position: fixed; inset: 0; background: var(--surface); z-index: 20; }
 /* Sheets stay put when the keyboard opens and follow the visible area if iOS pans it (--vvtop); the keyboard covers their lower part. */
-.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 21; display: flex; justify-content: center; transform: translateY(var(--vvtop, 0px)); }
-.sheet .panel { background: var(--surface); width: 100%; max-width: 560px; max-height: min(88vh, calc(100vh - 12px)); max-height: min(88vh, calc(100dvh - 12px)); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; border-radius: 20px 20px 0 0; padding: 14px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; top: env(safe-area-inset-top, 0px); z-index: 21; display: flex; justify-content: center; transform: translateY(var(--vvtop, 0px)); }
+.sheet .panel { background: var(--surface); width: 100%; max-width: 560px; height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 6px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
 /* Search keeps one height while results change, so the search box (and its caret) never moves. */
 /* Room to scroll the last field above the keyboard. */
 html.kb-open .sheet:not(.tall) .panel { padding-bottom: calc(20px + var(--kbpad, 0px)); }
-.sheet.tall .panel { height: min(88vh, calc(100vh - 12px)); height: min(88vh, calc(100dvh - 12px)); max-height: none; }
+
 html.kb-short .sheet.tall { bottom: var(--kb, 0px); transform: none; }
 html.kb-short .sheet.tall .panel { height: calc(var(--vvh, 100vh) - 12px); }
 /* The page behind an open sheet is pinned where it was scrolled to, so the keyboard cannot move it. */
 html.sheet-open { overflow: hidden; }
 html.sheet-open body { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) - var(--lock-y, 0px)); overflow: hidden; }
 html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
-.sheet .grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 10px; }
+.sheet .grab { display: none; }
 .sheet h3 { font-family: var(--display); font-size: 20px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .sheet h3 button { border: 0; background: var(--sunk); border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: 16px; }
 .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
 /* Search sheet: the search box and the three add buttons scroll with the list going down and are pinned
    (.pinned, sticky) going up. The panel has no top padding here so the sticky top is its edge. */
 .sheet.tall .panel { padding-top: 0; }
-.sheet.tall .grab { margin-top: 14px; }
+.sheet.tall h3 { padding-top: 6px; }
 .shead { position: relative; z-index: 2; background: var(--surface); padding: 8px 0 2px; margin-top: -8px; }
 .shead.pinned { position: sticky; top: 0; }
 @media (prefers-reduced-motion: no-preference) { .shead.pinned { animation: headin .18s ease-out; } @keyframes headin { from { transform: translateY(-100%); } } }
