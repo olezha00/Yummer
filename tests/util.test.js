@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fm, r1, shift, scale, norm, dkey, headState, keepsKeyboard, keyboardInset, panelBlocks, pickedDate, revealDelta, monthGrid, shiftMonth } from "../js/util.js";
+import { fm, r1, shift, scale, norm, dkey, headState, keepsKeyboard, keyboardInset, panelBlocks, pickedDate, revealDelta, monthGrid, shiftMonth, stickyHeadState } from "../js/util.js";
 
 test("fm rounds big numbers and keeps one decimal for small ones", () => {
   assert.equal(fm(123.6), "124");
@@ -86,4 +86,13 @@ test("shiftMonth crosses year ends", () => {
   assert.equal(shiftMonth("2026-12", 1), "2027-01");
   assert.equal(shiftMonth("2026-01", -1), "2025-12");
   assert.equal(shiftMonth("2026-05", 0), "2026-05");
+});
+test("stickyHeadState keeps My foods' head shown near the top and after a scroll back up", () => {
+  const run = (ys, st = { shown: true, anchor: 0 }) => { for (const y of ys) st = stickyHeadState(st, y, 100, 60); return st.shown; };
+  assert.equal(run([0]), true);              // at the top (switching to the tab scrolls here)
+  assert.equal(run([400, 0]), true);
+  assert.equal(run([150]), true);            // not past its own place yet
+  assert.equal(run([200, 300]), false);      // scrolling down hides it
+  assert.equal(run([200, 300, 295]), false); // a 5px jitter up keeps it hidden
+  assert.equal(run([200, 300, 280]), true);  // a real scroll up brings it back
 });

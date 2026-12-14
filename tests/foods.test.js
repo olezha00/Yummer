@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { genericFoods, isOwnFood, makeMatcher, matchesQuery, ownFoodIds, searchFoods, stem } from "../js/data/foods.js";
+import { genericFoods, isOwnFood, mealForHour, makeMatcher, matchesQuery, ownFoodIds, searchFoods, stem } from "../js/data/foods.js";
 import { norm } from "../js/util.js";
 
 test("products the user made are own; Open Food Facts and generic ones are not", () => {
@@ -101,4 +101,12 @@ test("searchFoods filters My foods by any word form and keeps the list order amo
   assert.deepEqual(ids("простоквашино"), ["a"]);
   assert.deepEqual(ids("4601234567890"), ["d"]);
   assert.deepEqual(ids("нет такого"), []);
+});
+test("mealForHour picks the meal by the time of day", () => {
+  assert.equal(mealForHour(7), "breakfast");
+  assert.equal(mealForHour(10), "breakfast");
+  assert.equal(mealForHour(11), "lunch");
+  assert.equal(mealForHour(15), "lunch");
+  assert.equal(mealForHour(16), "dinner");
+  assert.equal(mealForHour(23), "dinner");
 });

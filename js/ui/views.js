@@ -3,7 +3,7 @@ import { deviceLang, DICTS, I18N, LANGS, locale, raw, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { APP_VERSION } from "../services/updates.js";
 import { S } from "../state.js";
-import { $, dateLabel, dateSub, esc, fm, fromKey, headState, keyboardInset, monthGrid, today } from "../util.js";
+import { $, dateLabel, dateSub, esc, fm, fromKey, stickyHeadState, keyboardInset, monthGrid, today } from "../util.js";
 
 /* ---------- Rendering ---------- */
 export function totals(list) { return list.reduce((sum, e) => ({ kcal: sum.kcal + (+e.kcal || 0), protein: sum.protein + (+e.protein || 0), fat: sum.fat + (+e.fat || 0), carbs: sum.carbs + (+e.carbs || 0) }), { kcal: 0, protein: 0, fat: 0, carbs: 0 }); }
@@ -84,8 +84,8 @@ export function foodsBody() {
     <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button>`).join("")}</div>`;
 }
 
-/* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (same rule as
-   the Add food sheet, headState in util.js). One window listener; it finds the current #fhead each time,
+/* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (its own rule,
+   stickyHeadState in util.js, not the Add food sheet's headState). One window listener; it finds the current #fhead each time,
    since render() rebuilds it. Layout is measured in measureFoodsHead(), so a scroll only reads scrollY.
    Scrolls while a sheet locks the page, and the jump back when it closes, do not count. */
 let foodsHead = { shown: true, anchor: 0 }, headStart = 0, headHeight = 0, maxY = 0, afterLock = false;
@@ -110,7 +110,7 @@ export function watchFoodsHead() {
     if (document.activeElement?.id === "fq" && vv && keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop) > 80) { foodsHead.anchor = y; return; }
     if (afterLock) { afterLock = false; measureFoodsHead(); foodsHead = { shown: !head.classList.contains("away"), anchor: y }; return; } // the page put back where it was
     const was = !head.classList.contains("away"); // a redraw brings it back
-    foodsHead = headState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, headStart, headHeight);
+    foodsHead = stickyHeadState({ shown: was, anchor: was === foodsHead.shown ? foodsHead.anchor : y }, y, headStart, headHeight);
     if (!foodsHead.shown && head.contains(document.activeElement)) document.activeElement.blur(); // never type into a hidden box
     head.classList.toggle("away", !foodsHead.shown);
     head.inert = !foodsHead.shown;

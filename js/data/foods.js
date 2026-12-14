@@ -120,6 +120,8 @@ export const ownFoodIds = foods => new Set(foods.filter(isOwnFood).map(f => f.id
 export const MEAL_KEYS = ["breakfast", "lunch", "dinner", "snacks"];
 /** [[key, label]] in the current language. */
 export const meals = () => MEAL_KEYS.map(k => [k, tText("meal." + k)]);
+/** The meal that fits the time of day, for adding a food outside a meal's own + button. */
+export const mealForHour = h => h < 11 ? "breakfast" : h < 16 ? "lunch" : "dinner";
 export const DEFAULT_GOALS = { kcal: 2200, protein: 140, fat: 70, carbs: 250 };
 export function mealLabel(k) { return MEAL_KEYS.includes(k) ? tText("meal." + k) : tText("meal.other"); }
 
