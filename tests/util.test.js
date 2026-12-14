@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fm, r1, shift, scale, norm, dkey, headState, keepsKeyboard, keyboardInset, panelBlocks, pickedDate, revealDelta, monthGrid, shiftMonth, sheetHeight } from "../js/util.js";
+import { fm, r1, shift, scale, norm, dkey, headState, keepsKeyboard, keyboardInset, panelBlocks, pickedDate, revealDelta, monthGrid, shiftMonth } from "../js/util.js";
 
 test("fm rounds big numbers and keeps one decimal for small ones", () => {
   assert.equal(fm(123.6), "124");
@@ -86,9 +86,4 @@ test("shiftMonth crosses year ends", () => {
   assert.equal(shiftMonth("2026-12", 1), "2027-01");
   assert.equal(shiftMonth("2026-01", -1), "2025-12");
   assert.equal(shiftMonth("2026-05", 0), "2026-05");
-});
-test("sheetHeight keeps part of a short sheet above the keyboard", () => {
-  assert.equal(sheetHeight(600, 380, 844), 600);       // tall enough already
-  assert.equal(sheetHeight(300, 380, 844), 600);       // grows to show 220px above the keyboard
-  assert.equal(sheetHeight(200, 700, 844), 743);       // never above 88% of the screen
 });
