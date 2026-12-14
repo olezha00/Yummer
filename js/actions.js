@@ -224,7 +224,7 @@ function enterToNext(ev) {
   const fields = [...form.querySelectorAll("input:not([type=hidden]):not([disabled])")];
   const next = fields[fields.indexOf(el) + 1];
   if (next) next.focus();
-  else { el.blur(); form.requestSubmit(); }
+  else { el.blur(); form.requestSubmit ? form.requestSubmit() : form.querySelector("[type=submit]")?.click(); } // requestSubmit: Safari 16+
   return true;
 }
 
@@ -269,7 +269,8 @@ export function bindEvents() {
   document.addEventListener("click", async ev => {
     const b = ev.target.closest("[data-act]");
     // A tap anywhere outside the open calendar closes it.
-    if (S.calMonth && !ev.target.closest(".calpop") && b?.dataset.act !== "calToggle") { S.calMonth = null; render(); if (!b || !document.body.contains(b)) return; }
+    // A tap anywhere outside the open calendar closes it; a tapped button still does its job (it reads only its data-*).
+    if (S.calMonth && !ev.target.closest(".calpop") && b?.dataset.act !== "calToggle") { S.calMonth = null; render(); }
     if (!b) return;
     const act = b.dataset.act;
     switch (act) {

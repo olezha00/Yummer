@@ -14,7 +14,8 @@ let shown = null; // the sheet object currently on screen
 /* With the keyboard open, iOS keeps the layout viewport full height, so a sheet fixed to the bottom
    sits partly under the keyboard. Forms are lifted above it (--kb). The search sheet stays put: its list
    runs on behind the keyboard. */
-function fitToKeyboard() {
+let lastKb = 0;
+function fitToKeyboard(ev) {
   const vv = window.visualViewport, st = document.documentElement.style;
   if (!vv) return;
   const kb = keyboardInset(document.documentElement.clientHeight, vv.height, vv.offsetTop);
@@ -27,7 +28,9 @@ function fitToKeyboard() {
   // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
   const short = open && vv.height < 0.45 * document.documentElement.clientHeight;
   document.documentElement.classList.toggle("kb-short", short);
-  if (open) requestAnimationFrame(() => revealField(a));
+  // Only when focus moves or the keyboard changes size, so scrolling the form while typing is left alone.
+  if (open && (ev?.type === "focusin" || Math.abs(kb - lastKb) > 40)) requestAnimationFrame(() => revealField(a));
+  lastKb = kb;
 }
 /* Scrolls the sheet so the field being typed in sits above the keyboard. iOS's own scrolling moves the
    page, which is pinned behind a sheet, so after the ‹ › arrows or Return move to the next field it could
@@ -94,7 +97,7 @@ function trackKeyboard(on) {
   // Pin the page behind the sheet where it is, so opening the keyboard or typing cannot move it.
   if (on) { lockedY = window.scrollY; html.style.setProperty("--lock-y", lockedY + "px"); html.classList.add("sheet-open"); fitToKeyboard(); }
   else {
-    html.classList.remove("sheet-open", "kb-short");
+    html.classList.remove("sheet-open", "kb-short"); lastKb = 0;
     for (const v of ["--kb", "--vvh", "--vvtop", "--lock-y"]) html.style.removeProperty(v);
     window.scrollTo(0, lockedY);
   }
