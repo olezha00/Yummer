@@ -1,4 +1,4 @@
-import { DEFAULT_GOALS, FOOD_SORTS, genericFoods, mealForHour, mealLabel, searchFoods } from "./data/foods.js";
+import { DEFAULT_GOALS, FOOD_SORTS, genericFoods, isOwnFood, mealForHour, mealLabel, searchFoods } from "./data/foods.js";
 import { I18N, setLang, tText } from "./i18n.js";
 import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
@@ -433,16 +433,21 @@ export function bindEvents() {
     if (ev.target.id === "foodForm") {
       const f = readFoodForm();
       if (!f.name || [f.kcal, f.protein, f.fat, f.carbs].some(x => x == null)) { ui.sheet.food = f; return setStatus(tText("food.fillAll"), true); }
-      if (f.barcode && !ui.sheet.id && S.foods.some(x => x.barcode === f.barcode)) { ui.sheet.food = f; ui.sheet.matches = findMatches(f, S.foods); return setStatus(tText("food.duplicateBarcode"), true); }
+      // A product saved from Open Food Facts with this barcode is not in My foods: the new one takes its place.
+      const cached = f.barcode && !ui.sheet.id ? S.foods.find(x => x.barcode === f.barcode && !isOwnFood(x)) : null;
+      if (f.barcode && !ui.sheet.id && !cached && S.foods.some(x => x.barcode === f.barcode)) { ui.sheet.food = f; ui.sheet.matches = findMatches(f, S.foods); return setStatus(tText("food.duplicateBarcode"), true); }
       const meal = ui.sheet.meal, id = ui.sheet.id, back = ui.sheet.backTo, q0 = S.foodsQ;
       try {
-        if (S.foodsQ && !searchFoods([f], S.foodsQ).length) S.foodsQ = ""; // so My foods still shows the saved food
+        const listed = !id || isOwnFood(S.foods.find(x => x.id === id)); // My foods lists only the user's own products
+        if (listed && S.foodsQ && !searchFoods([f], S.foodsQ).length) S.foodsQ = ""; // so My foods still shows the saved food
         if (id) {
           await Data.updateFood(id, f);
           if (meal && back) { openSheet(amountSheet({ ...(S.foods.find(x => x.id === id) || f), id, source: "mine" }, meal, back)); toast(tText("food.saved")); return; }
           closeSheet(); toast(tText("food.saved")); return;
         }
-        const newId = await Data.addFood({ ...f, source: "custom" });
+        let newId;
+        if (cached) { await Data.updateFood(cached.id, { ...f, source: "custom" }); newId = cached.id; } // keeps diary links to it
+        else newId = await Data.addFood({ ...f, source: "custom" });
         if (meal) openSheet(amountSheet({ ...f, id: newId, source: "mine" }, meal, back));
         else { closeSheet(); toast(tText("food.saved")); }
       } catch (e) { if (S.foodsQ !== q0) { S.foodsQ = q0; render(); } setStatus(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); }
