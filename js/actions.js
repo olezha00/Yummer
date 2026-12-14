@@ -1,4 +1,4 @@
-import { DEFAULT_GOALS, genericFoods, mealForHour, mealLabel, searchFoods } from "./data/foods.js";
+import { DEFAULT_GOALS, FOOD_SORTS, genericFoods, mealForHour, mealLabel, searchFoods } from "./data/foods.js";
 import { I18N, setLang, tText } from "./i18n.js";
 import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
@@ -284,8 +284,7 @@ export function bindEvents() {
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
       case "back": {
         const bt = ui.sheet.backTo;
-        // Back to a My foods product: reopened from the saved record, so values edited on the way show up.
-        if (bt?.fromFoods) { const f = S.foods.find(x => x.id === bt.fromFoods); if (f) openSheet({ step: "food", id: f.id, food: { ...f } }); else closeSheet(); break; }
+        if (bt?.close) { closeSheet(); break; } // opened from My foods' "+"
         if (bt) { openSheet(bt); break; }
         openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); renderSheet(); break;
       }
@@ -367,22 +366,9 @@ export function bindEvents() {
         else openSheet({ step: "food", id: f.id, food: { ...f } });   // opened from My foods: show the saved product
         break;
       }
-      case "foodToDiary": { // My foods: add the product to one of today's meals; Back returns to it
-        const id = ui.sheet.id, form = readFoodForm();
-        if (!form.name || [form.kcal, form.protein, form.fat, form.carbs].some(x => x == null)) { ui.sheet.food = form; return setStatus(tText("food.fillAll"), true); }
-        const saved = S.foods.find(x => x.id === id); if (!saved) return;
-        // Values changed in the form are saved first, so the entry uses what is on screen. The saved record is
-        // read the way readFoodForm reads the form, so an unchanged product is not written again.
-        const same = (k, v) => { const w = saved[k]; return typeof v === "number" ? v === +w : (v ?? null) === ((w == null ? "" : String(w).trim()) || null); };
-        if (!["name", "brand", "barcode", "kcal", "protein", "fat", "carbs", "serving"].every(k => same(k, form[k]))) {
-          const q0 = S.foodsQ;
-          if (S.foodsQ && !searchFoods([form], S.foodsQ).length) S.foodsQ = ""; // so My foods still shows it, as Save does
-          try { await Data.updateFood(id, form); }
-          catch (err) { if (S.foodsQ !== q0) { S.foodsQ = q0; render(); } if (ui.sheet?.id === id) { ui.sheet.food = form; setStatus(tText("common.saveFailed", { msg: err?.message || tText("common.tryAgain") }), true); } return; }
-          if (ui.sheet?.step !== "food" || ui.sheet.id !== id) return; // closed meanwhile
-        }
-        const f = S.foods.find(x => x.id === id) || { ...saved, ...form };
-        openSheet({ ...amountSheet({ ...f, source: "mine" }, mealForHour(new Date().getHours())), forToday: true, backTo: { fromFoods: id } });
+      case "foodAdd": { // My foods "+": add the product to one of today's meals; Back closes
+        const f = S.foods.find(x => x.id === b.dataset.id); if (!f) return;
+        openSheet({ ...amountSheet({ ...f, source: "mine" }, mealForHour(new Date().getHours())), forToday: true, backTo: { close: true } });
         break;
       }
       case "editFood": { const f = S.foods.find(x => x.id === b.dataset.id); if (f) openSheet({ step: "food", id: f.id, food: { ...f } }); break; }
@@ -412,6 +398,7 @@ export function bindEvents() {
   });
   document.addEventListener("change", async ev => {
     if (ui.sheet && ev.target.id === "mealSel") ui.sheet.meal = ev.target.value;
+    if (ev.target.id === "fsort") { S.foodsSort = FOOD_SORTS.includes(ev.target.value) ? ev.target.value : "az"; render(); try { await IDB.put("kv", S.foodsSort, "foodsSort"); } catch (e) { toast(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); } return; }
     if (ev.target.id === "langSel") { setLang(ev.target.value); applyStaticText(); await IDB.put("kv", I18N.choice, "lang"); render(); }
   });
   document.addEventListener("keydown", ev => {
