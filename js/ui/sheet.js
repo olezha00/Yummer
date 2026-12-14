@@ -221,7 +221,7 @@ export function sheetAmount(s) {
         <div class="field"><label for="mealSel">${t("amount.meal")}</label><select id="mealSel">${meals().map(([k, l]) => `<option value="${k}" ${k === s.meal ? "selected" : ""}>${l}</option>`).join("")}</select></div>
       </div>
       <div class="preview num" id="pv">${previewHTML(m)}</div>
-      ${s.date ? `<p class="small muted" style="margin:0">${t("amount.forToday")}</p>` : ""}
+      ${s.forToday ? `<p class="small muted" style="margin:0">${t("amount.forToday")}</p>` : ""}
       <p class="small muted">${t("amount.per100", { kcal: Math.round(f.kcal), protein: fm(f.protein), fat: fm(f.fat), carbs: fm(f.carbs) })}</p>
       ${!isEdit && (f.source === "mine" || f.source === "off") ? `<button class="btn block" data-act="editValues">${t("amount.editValues")}</button>` : ""}
       <button class="btn primary block" data-act="${isEdit ? "saveEntry" : "addEntry"}">${isEdit ? t("common.save") : t("amount.add")}</button>
@@ -276,7 +276,7 @@ export function sheetFood(s) {
       <div class="field"><label for="f-serving">${t("food.serving")}</label><input autocomplete="off" id="f-serving" enterkeyhint="done" type="number" step="any" min="0" value="${v("serving")}" placeholder="${t("food.servingPlaceholder")}"></div>
       <button class="btn primary" type="submit">${s.id ? t("food.save") : s.meal ? t("food.saveAndAmount") : t("food.save")}</button>
       ${s.id ? `<button type="button" class="btn danger" data-act="${s.confirmDel ? "delFood" : "askDelFood"}">${s.confirmDel ? t("common.confirmDelete") : t("food.delete")}</button>` : ""}
-      ${s.meal ? `<button type="button" class="btn" data-act="back">${t("common.back")}</button>` : ""}
+      ${s.meal ? `<button type="button" class="btn" data-act="back">${s.backTo ? t("common.backOnly") : t("common.back")}</button>` : ""}
     </form>`;
 }
 

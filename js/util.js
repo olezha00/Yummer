@@ -45,10 +45,6 @@ export const panelBlocks = (top, height, client, dy) => height <= client + 1 || 
 const TEXT_TYPES = /^(|text|search|email|number|tel|url|password)$/i;
 export const keepsKeyboard = el => !!el && !el.disabled && !el.readOnly &&
   (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && TEXT_TYPES.test(el.type || "")) || !!el.isContentEditable);
-/* The search header's state after a scroll to y: { pinned, anchor }. Unpinned, it scrolls with the list
-   like any other row. A scroll down unpins it at once (2px for jitter), so it never lingers; a scroll up of
-   8px pins it to the top, where it stays until the next scroll down. `anchor` is where the current scroll
-   direction began, so slow scrolls add up. At or above its own place (y <= start) it needs no pinning. */
 /* My foods' sticky head after a page scroll to y: { shown, anchor }. Shown while the page is above where it
    sticks (start + its height); further down a scroll down of 8px hides it and a scroll up of 8px brings it back. */
 export function stickyHeadState(prev, y, start, height) {
@@ -56,6 +52,10 @@ export function stickyHeadState(prev, y, start, height) {
   if (prev.shown) return y > prev.anchor + 8 ? { shown: false, anchor: y } : { shown: true, anchor: Math.min(prev.anchor, y) };
   return y < prev.anchor - 8 ? { shown: true, anchor: y } : { shown: false, anchor: Math.max(prev.anchor, y) };
 }
+/* The search header's state after a scroll to y: { pinned, anchor }. Unpinned, it scrolls with the list
+   like any other row. A scroll down unpins it at once (2px for jitter), so it never lingers; a scroll up of
+   8px pins it to the top, where it stays until the next scroll down. `anchor` is where the current scroll
+   direction began, so slow scrolls add up. At or above its own place (y <= start) it needs no pinning. */
 export function headState(prev, y, start) {
   if (y <= start) return { pinned: false, anchor: y };
   if (prev.pinned) return y > prev.anchor + 2 ? { pinned: false, anchor: y } : { pinned: true, anchor: Math.min(prev.anchor, y) };

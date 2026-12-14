@@ -57,7 +57,7 @@ export async function codeIntoForm(code) {
 
 /** The amount sheet for `food`; when coming back from editing its values, keeps the amount chosen before. */
 function amountSheet(food, meal, back) {
-  if (back) return { step: "amount", meal, food, grams: +back.grams || food.serving || 100, unit: back.unit === "srv" && food.serving ? "srv" : "g", q0: back.q0, recent0: back.recent0, date: back.date, backTo: back.backTo };
+  if (back) return { step: "amount", meal, food, grams: +back.grams || food.serving || 100, unit: back.unit === "srv" && food.serving ? "srv" : "g", q0: back.q0, recent0: back.recent0, forToday: back.forToday, backTo: back.backTo };
   return { step: "amount", meal, food, grams: food.serving || 100, unit: food.serving ? "srv" : "g" };
 }
 
@@ -281,8 +281,13 @@ export function bindEvents() {
       case "calDay": { const k = pickedDate(b.dataset.k); S.calMonth = null; if (k && k !== S.date) { S.date = k; render(); watchDay(); } else render(); break; }
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
-      case "back": if (ui.sheet.backTo) { openSheet(ui.sheet.backTo); break; }
+      case "back": {
+        const bt = ui.sheet.backTo;
+        // Back to a My foods product: reopened from the saved record, so values edited on the way show up.
+        if (bt?.fromFoods) { const f = S.foods.find(x => x.id === bt.fromFoods); if (f) openSheet({ step: "food", id: f.id, food: { ...f } }); else closeSheet(); break; }
+        if (bt) { openSheet(bt); break; }
         openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); renderSheet(); break;
+      }
       case "pick": {
         const src = b.dataset.src, id = b.dataset.id;
         let f = src === "mine" ? S.foods.find(x => x.id === id) : src === "generic" ? genericFoods().find(x => x.id === id) : src === "off" ? (ui.sheet.offResults || []).find(x => x.id === id) : null;
@@ -296,10 +301,12 @@ export function bindEvents() {
       case "unit": ui.sheet.unit = b.dataset.u; renderSheet(); break;
       case "addEntry": {
         const grams = +ui.sheet.grams; if (!(grams > 0)) return setStatus(tText("amount.enterQty"), true);
-        const meal = $("#mealSel").value; const e = entryFromFood(ui.sheet.food, grams, meal, ui.sheet.date || S.date); // date: added from My foods, always today
+        const meal = $("#mealSel").value; const e = entryFromFood(ui.sheet.food, grams, meal, ui.sheet.forToday ? today() : S.date); // from My foods: today, read when added
         const fd = ui.sheet.food; closeSheet();
         if (fd.source === "off" && !S.foods.some(x => x.barcode === fd.barcode)) { const { id, source, ...keep } = fd; try { const nid = await Data.addFood({ ...keep, source: "off" }); e.foodId = nid; } catch {} }
-        await safe(Data.addEntry(e), tText("amount.added", { name: e.name, meal: mealLabel(meal) })); break;
+        await safe(Data.addEntry(e), tText("amount.added", { name: e.name, meal: mealLabel(meal) }));
+        if (e.date !== S.date) { S.date = e.date; render(); watchDay(); } // the Diary then shows the day it went to
+        break;
       }
       case "editEntry": {
         const e = S.entries.find(x => x.id === b.dataset.id); if (!e) return;
@@ -359,9 +366,16 @@ export function bindEvents() {
         else openSheet({ step: "food", id: f.id, food: { ...f } });   // opened from My foods: show the saved product
         break;
       }
-      case "foodToDiary": { // My foods: add the saved product to one of today's meals; Back returns to it
-        const f = S.foods.find(x => x.id === ui.sheet.id); if (!f) return;
-        openSheet({ ...amountSheet({ ...f, source: "mine" }, mealForHour(new Date().getHours())), date: today(), backTo: { ...ui.sheet, food: readFoodForm(), confirmDel: false } });
+      case "foodToDiary": { // My foods: add the product to one of today's meals; Back returns to it
+        const id = ui.sheet.id, form = readFoodForm();
+        if (!form.name || [form.kcal, form.protein, form.fat, form.carbs].some(x => x == null)) { ui.sheet.food = form; return setStatus(tText("food.fillAll"), true); }
+        const saved = S.foods.find(x => x.id === id); if (!saved) return;
+        // Values changed in the form are saved first, so the entry uses what is on screen.
+        if (["name", "brand", "barcode", "kcal", "protein", "fat", "carbs", "serving"].some(k => (form[k] ?? null) !== (saved[k] ?? null))) {
+          try { await Data.updateFood(id, form); } catch (err) { ui.sheet.food = form; return setStatus(tText("common.saveFailed", { msg: err?.message || tText("common.tryAgain") }), true); }
+        }
+        const f = S.foods.find(x => x.id === id) || { ...saved, ...form };
+        openSheet({ ...amountSheet({ ...f, source: "mine" }, mealForHour(new Date().getHours())), forToday: true, backTo: { fromFoods: id } });
         break;
       }
       case "editFood": { const f = S.foods.find(x => x.id === b.dataset.id); if (f) openSheet({ step: "food", id: f.id, food: { ...f } }); break; }
