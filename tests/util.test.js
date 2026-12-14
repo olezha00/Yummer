@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fm, r1, shift, scale, norm, dkey, headState, keepsKeyboard, keyboardInset, panelBlocks, pickedDate } from "../js/util.js";
+import { fm, r1, shift, scale, norm, dkey, headState, keepsKeyboard, keyboardInset, panelBlocks, pickedDate, revealDelta, monthGrid, shiftMonth } from "../js/util.js";
 
 test("fm rounds big numbers and keeps one decimal for small ones", () => {
   assert.equal(fm(123.6), "124");
@@ -63,4 +63,27 @@ test("pickedDate accepts real calendar dates only", () => {
   assert.equal(pickedDate("2026-1-05"), null);
   assert.equal(pickedDate("0001-01-01"), null);
   assert.equal(pickedDate("2026-12-07<x>"), null);
+});
+test("revealDelta scrolls a field just into view", () => {
+  assert.equal(revealDelta(100, 140, 0, 400), 0);          // already visible
+  assert.equal(revealDelta(380, 420, 0, 400), 32);         // under the keyboard: scroll down
+  assert.equal(revealDelta(-30, 10, 0, 400), -42);         // above the top: scroll up
+  assert.equal(revealDelta(50, 600, 0, 400), 38);          // taller than the view: line up its top
+  assert.equal(revealDelta(380, 420, 0, 400, 0), 20);
+});
+test("monthGrid starts weeks on Monday and pads with null", () => {
+  const dec = monthGrid(2026, 12); // 1 December 2026 is a Tuesday
+  assert.deepEqual(dec[0], [null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05", "2026-12-06"]);
+  assert.equal(dec.length, 5);
+  assert.deepEqual(dec[4], ["2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", null, null, null]);
+  assert.ok(dec.every(w => w.length === 7));
+  const feb = monthGrid(2027, 2); // 1 February 2027 is a Monday, 28 days
+  assert.equal(feb.length, 4);
+  assert.equal(feb[0][0], "2027-02-01");
+  assert.equal(monthGrid(2024, 2).flat().filter(Boolean).length, 29);
+});
+test("shiftMonth crosses year ends", () => {
+  assert.equal(shiftMonth("2026-12", 1), "2027-01");
+  assert.equal(shiftMonth("2026-01", -1), "2025-12");
+  assert.equal(shiftMonth("2026-05", 0), "2026-05");
 });

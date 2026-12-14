@@ -7,6 +7,7 @@ export const S = {
   tab: "diary",
   foodsQ: "", // the search typed in My foods
   date: today(),
+  calMonth: null, // the month shown in the open Diary calendar ("YYYY-MM"), null when it is closed
   goals: { ...DEFAULT_GOALS },
   foods: [],
   entries: [],

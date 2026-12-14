@@ -27,6 +27,8 @@ export const pl = {
   "day.prev": "Poprzedni dzień",
   "day.next": "Następny dzień",
   "day.pick": "Wybierz datę",
+  "cal.prevMonth": "Poprzedni miesiąc",
+  "cal.nextMonth": "Następny miesiąc",
 
   "tab.diary": "Dziennik",
   "tab.foods": "Moje produkty",
@@ -129,8 +131,7 @@ export const pl = {
   "search.tagRecent": "ostatnio",
   "search.tagOwn": "własny",
   "search.per100": "{kcal} kcal / 100 g",
-  "search.nothing": "Brak wyników dla „{q}”. Spróbuj „Opisz słowami” lub",
-  "search.createFood": "utwórz produkt",
+  "search.nothing": "Brak wyników dla „{q}”. Spróbuj „Opisz słowami” lub utwórz produkt.",
   "search.recent": "Ostatnio jedzone",
   "search.intro": "Szukaj wśród swoich produktów i {n} produktów podstawowych, szukaj produktów z polskich i innych europejskich sklepów w Open Food Facts, zeskanuj kod kreskowy lub opisz jedzenie własnymi słowami.",
 

@@ -46,3 +46,29 @@ export function headState(prev, y, start) {
   if (prev.pinned) return y > prev.anchor + 2 ? { pinned: false, anchor: y } : { pinned: true, anchor: Math.min(prev.anchor, y) };
   return y < prev.anchor - 8 ? { pinned: true, anchor: y } : { pinned: false, anchor: Math.max(prev.anchor, y) };
 }
+/* How far a scroll box must scroll so a field (fieldTop..fieldBottom) shows between viewTop and viewBottom
+   with `margin` px to spare: > 0 scrolls down, < 0 up, 0 when it is already in view. A field taller than
+   the view lines up its top. */
+export function revealDelta(fieldTop, fieldBottom, viewTop, viewBottom, margin = 12) {
+  const top = viewTop + margin, bottom = viewBottom - margin;
+  if (fieldTop < top) return Math.round(fieldTop - top);
+  if (fieldBottom > bottom) return Math.round(Math.min(fieldBottom - bottom, fieldTop - top));
+  return 0;
+}
+/* Weeks of the month (`month` 1–12) for a calendar that starts on Monday: rows of 7 date keys, with null
+   for the days of the next or previous month. */
+export function monthGrid(year, month) {
+  const first = new Date(year, month - 1, 1), days = new Date(year, month, 0).getDate();
+  const lead = (first.getDay() + 6) % 7, cells = [];
+  for (let i = 0; i < lead; i++) cells.push(null);
+  for (let d = 1; d <= days; d++) cells.push(year + "-" + pad(month) + "-" + pad(d));
+  while (cells.length % 7) cells.push(null);
+  const weeks = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+/* The month "YYYY-MM" moved by n months. */
+export function shiftMonth(ym, n) {
+  const [y, m] = String(ym).split("-").map(Number), d = new Date(y, m - 1 + n, 1);
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1);
+}
