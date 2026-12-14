@@ -22,12 +22,13 @@ export function dateLabel(k) {
   if (k === td) return tText("day.today"); if (k === shift(td, -1)) return tText("day.yesterday"); if (k === shift(td, 1)) return tText("day.tomorrow");
   return fromKey(k).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
 }
-/* The date and weekday written out ("14 December, Monday"), shown under Today, Yesterday and Tomorrow; other days already show their date. */
+/* The short weekday and the date ("Mon, 14 December"), shown under Today, Yesterday and Tomorrow; other days already show their date. */
 export function dateSub(k) {
   const td = today();
   if (![td, shift(td, -1), shift(td, 1)].includes(k)) return "";
   const d = fromKey(k), loc = locale();
-  return d.toLocaleDateString(loc, { day: "numeric", month: "long" }) + ", " + d.toLocaleDateString(loc, { weekday: "long" });
+  const wd = d.toLocaleDateString(loc, { weekday: "short" }).replace(/\.$/, "");
+  return wd.charAt(0).toUpperCase() + wd.slice(1) + ", " + d.toLocaleDateString(loc, { day: "numeric", month: "long" });
 }
 export const scale = (f, g) => ({ kcal: f.kcal * g / 100, protein: f.protein * g / 100, fat: f.fat * g / 100, carbs: f.carbs * g / 100 });
 export const uidLocal = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -48,6 +49,13 @@ export const keepsKeyboard = el => !!el && !el.disabled && !el.readOnly &&
    like any other row. A scroll down unpins it at once (2px for jitter), so it never lingers; a scroll up of
    8px pins it to the top, where it stays until the next scroll down. `anchor` is where the current scroll
    direction began, so slow scrolls add up. At or above its own place (y <= start) it needs no pinning. */
+/* My foods' sticky head after a page scroll to y: { shown, anchor }. Shown while the page is above where it
+   sticks (start + its height); further down a scroll down of 8px hides it and a scroll up of 8px brings it back. */
+export function stickyHeadState(prev, y, start, height) {
+  if (y <= start + height) return { shown: true, anchor: y };
+  if (prev.shown) return y > prev.anchor + 8 ? { shown: false, anchor: y } : { shown: true, anchor: Math.min(prev.anchor, y) };
+  return y < prev.anchor - 8 ? { shown: true, anchor: y } : { shown: false, anchor: Math.max(prev.anchor, y) };
+}
 export function headState(prev, y, start) {
   if (y <= start) return { pinned: false, anchor: y };
   if (prev.pinned) return y > prev.anchor + 2 ? { pinned: false, anchor: y } : { pinned: true, anchor: Math.min(prev.anchor, y) };

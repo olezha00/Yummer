@@ -1,4 +1,4 @@
-import { DEFAULT_GOALS, genericFoods, mealLabel, searchFoods } from "./data/foods.js";
+import { DEFAULT_GOALS, genericFoods, mealForHour, mealLabel, searchFoods } from "./data/foods.js";
 import { I18N, setLang, tText } from "./i18n.js";
 import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
@@ -57,7 +57,7 @@ export async function codeIntoForm(code) {
 
 /** The amount sheet for `food`; when coming back from editing its values, keeps the amount chosen before. */
 function amountSheet(food, meal, back) {
-  if (back) return { step: "amount", meal, food, grams: +back.grams || food.serving || 100, unit: back.unit === "srv" && food.serving ? "srv" : "g", q0: back.q0, recent0: back.recent0 };
+  if (back) return { step: "amount", meal, food, grams: +back.grams || food.serving || 100, unit: back.unit === "srv" && food.serving ? "srv" : "g", q0: back.q0, recent0: back.recent0, date: back.date, backTo: back.backTo };
   return { step: "amount", meal, food, grams: food.serving || 100, unit: food.serving ? "srv" : "g" };
 }
 
@@ -178,9 +178,9 @@ Write food names in ${tText("lang.prompt")}.`;
 }
 
 /* ---------- Events ---------- */
-export function entryFromFood(f, grams, meal) {
+export function entryFromFood(f, grams, meal, date = S.date) {
   const m = scale(f, grams);
-  return { date: S.date, meal, name: f.name + (f.brand ? " (" + f.brand + ")" : ""), grams: r1(grams),
+  return { date, meal, name: f.name + (f.brand ? " (" + f.brand + ")" : ""), grams: r1(grams),
     kcal: r1(m.kcal), protein: r1(m.protein), fat: r1(m.fat), carbs: r1(m.carbs),
     per100: { kcal: +f.kcal, protein: +f.protein, fat: +f.fat, carbs: +f.carbs, serving: f.serving || null },
     foodId: f.source === "mine" ? f.id : null };
@@ -296,7 +296,7 @@ export function bindEvents() {
       case "unit": ui.sheet.unit = b.dataset.u; renderSheet(); break;
       case "addEntry": {
         const grams = +ui.sheet.grams; if (!(grams > 0)) return setStatus(tText("amount.enterQty"), true);
-        const meal = $("#mealSel").value; const e = entryFromFood(ui.sheet.food, grams, meal);
+        const meal = $("#mealSel").value; const e = entryFromFood(ui.sheet.food, grams, meal, ui.sheet.date || S.date); // date: added from My foods, always today
         const fd = ui.sheet.food; closeSheet();
         if (fd.source === "off" && !S.foods.some(x => x.barcode === fd.barcode)) { const { id, source, ...keep } = fd; try { const nid = await Data.addFood({ ...keep, source: "off" }); e.foodId = nid; } catch {} }
         await safe(Data.addEntry(e), tText("amount.added", { name: e.name, meal: mealLabel(meal) })); break;
@@ -357,6 +357,11 @@ export function bindEvents() {
         const f = S.foods.find(x => x.id === b.dataset.id); if (!f) return;
         if (ui.sheet.meal) openSheet({ step: "amount", meal: ui.sheet.meal, food: { ...f, source: "mine" }, grams: f.serving || 100, unit: f.serving ? "srv" : "g" });
         else openSheet({ step: "food", id: f.id, food: { ...f } });   // opened from My foods: show the saved product
+        break;
+      }
+      case "foodToDiary": { // My foods: add the saved product to one of today's meals; Back returns to it
+        const f = S.foods.find(x => x.id === ui.sheet.id); if (!f) return;
+        openSheet({ ...amountSheet({ ...f, source: "mine" }, mealForHour(new Date().getHours())), date: today(), backTo: { ...ui.sheet, food: readFoodForm(), confirmDel: false } });
         break;
       }
       case "editFood": { const f = S.foods.find(x => x.id === b.dataset.id); if (f) openSheet({ step: "food", id: f.id, food: { ...f } }); break; }
