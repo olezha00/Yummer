@@ -398,7 +398,7 @@ export function bindEvents() {
   });
   document.addEventListener("change", async ev => {
     if (ui.sheet && ev.target.id === "mealSel") ui.sheet.meal = ev.target.value;
-    if (ev.target.id === "fsort") { S.foodsSort = FOOD_SORTS.includes(ev.target.value) ? ev.target.value : "az"; render(); try { await IDB.put("kv", S.foodsSort, "foodsSort"); } catch {} return; }
+    if (ev.target.id === "fsort") { S.foodsSort = FOOD_SORTS.includes(ev.target.value) ? ev.target.value : "az"; render(); try { await IDB.put("kv", S.foodsSort, "foodsSort"); } catch (e) { toast(tText("common.saveFailed", { msg: e?.message || tText("common.tryAgain") }), true); } return; }
     if (ev.target.id === "langSel") { setLang(ev.target.value); applyStaticText(); await IDB.put("kv", I18N.choice, "lang"); render(); }
   });
   document.addEventListener("keydown", ev => {

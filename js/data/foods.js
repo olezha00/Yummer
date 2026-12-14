@@ -123,7 +123,8 @@ export const meals = () => MEAL_KEYS.map(k => [k, tText("meal." + k)]);
 /** My foods orders: newest or oldest added first, A→Z or Z→A. */
 export const FOOD_SORTS = ["new", "old", "az", "za"];
 export function sortFoods(list, mode, loc) {
-  const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), loc, { sensitivity: "base" }); // loc: the app language
+  const cmp1 = (x, y) => String(x || "").localeCompare(String(y || ""), loc, { sensitivity: "base" }); // loc: the app language
+  const byName = (a, b) => cmp1(a.name, b.name) || cmp1(a.brand, b.brand) || (+a.createdAt || 0) - (+b.createdAt || 0); // same name: by brand, then age
   const t = f => +f.createdAt || 0; // same time: by name, A→Z
   const cmp = { new: (a, b) => t(b) - t(a) || byName(a, b), old: (a, b) => t(a) - t(b) || byName(a, b), az: byName, za: (a, b) => byName(b, a) }[mode] || byName;
   return [...list].sort(cmp);

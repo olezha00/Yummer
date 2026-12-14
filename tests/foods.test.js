@@ -112,11 +112,14 @@ test("mealForHour picks the meal by the time of day", () => {
 });
 test("sortFoods orders My foods by date added or by name, both ways", () => {
   const list = [{ name: "Banan", createdAt: 2 }, { name: "ąbc", createdAt: 3 }, { name: "Apple", createdAt: 1 }, { name: "cherry", createdAt: 2 }];
-  const names = mode => sortFoods(list, mode).map(f => f.name);
+  const names = mode => sortFoods(list, mode, "en-GB").map(f => f.name);
   assert.deepEqual(names("new"), ["ąbc", "Banan", "cherry", "Apple"]); // same time: by name
   assert.deepEqual(names("old"), ["Apple", "Banan", "cherry", "ąbc"]);
   assert.deepEqual(names("az"), ["ąbc", "Apple", "Banan", "cherry"]);
   assert.deepEqual(names("za"), ["cherry", "Banan", "Apple", "ąbc"]);
   assert.deepEqual(names("bogus"), names("az"));
   assert.equal(list[0].name, "Banan"); // the list itself is not changed
+  assert.deepEqual(sortFoods(list, "az", "pl-PL").map(f => f.name), ["Apple", "ąbc", "Banan", "cherry"]); // Polish: ą after a
+  const milks = [{ name: "Milk", brand: "B", createdAt: 1 }, { name: "Milk", brand: "A", createdAt: 2 }];
+  assert.deepEqual(sortFoods(milks, "az", "en-GB").map(f => f.brand), ["A", "B"]); // same name: by brand
 });
