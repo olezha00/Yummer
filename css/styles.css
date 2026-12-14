@@ -63,7 +63,8 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 .calgrid button.sel { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .caltoday { display: block; width: 100%; margin-top: 6px; padding: 6px; border: 0; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 13px; cursor: pointer; }
 .datenav .label { min-width: 0; width: clamp(72px, 36vw, 150px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; font-weight: 600; font-size: 14px; line-height: 1.2; }
-.datenav .label small { display: block; font-size: 10.5px; letter-spacing: -0.01em; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+/* The date and weekday wrap onto a second line on narrow phones instead of being cut. */
+.datenav .label small { display: block; white-space: normal; text-wrap: balance; font-size: 10.5px; letter-spacing: -0.01em; font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 
 .banner { background: var(--accent-soft); border-radius: var(--r); padding: 10px 12px; font-size: 13px; margin-bottom: 12px; }
 .banner.warn { background: color-mix(in srgb, var(--warn) 16%, var(--surface)); }
@@ -73,14 +74,14 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 .dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .dial .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
 .dial .big { font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; }
-.dial .small { font-size: 11px; line-height: 1.25; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 4px; max-width: 96px; } /* unit, then the word on its own line, inside the ring */
+.dial .small { font-size: 11px; line-height: 1.25; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 4px; max-width: 100px; } /* unit, then the word on its own line, inside the ring */
 .macros { display: grid; gap: 10px; min-width: 0; }
 .macro .row { display: flex; justify-content: space-between; font-size: 13px; gap: 6px; }
 .macro .row b { font-weight: 600; }
 .macro .row span { color: var(--muted); }
 .bar { height: 7px; background: var(--sunk); border-radius: 99px; overflow: hidden; margin-top: 4px; }
 .bar i { display: block; height: 100%; border-radius: 99px; }
-.kcalline { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
+.kcalline { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
 .kcalline b { color: var(--fg); font-weight: 600; }
 
 .meal { margin-top: 18px; }
@@ -141,6 +142,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 /* Sheet */
 /* Input screens open full-screen: the scrim only paints the status-bar strip above the sheet. */
 .scrim { position: fixed; inset: 0; background: var(--surface); z-index: 20; }
+@media (min-width: 600px) { .scrim { background: var(--bg); } } /* wider screens: the column keeps a visible edge */
 /* Sheets stay put when the keyboard opens and follow the visible area if iOS pans it (--vvtop); the keyboard covers their lower part. */
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; top: env(safe-area-inset-top, 0px); z-index: 21; display: flex; justify-content: center; transform: translateY(var(--vvtop, 0px)); }
 .sheet .panel { background: var(--surface); width: 100%; max-width: 560px; height: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 6px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
@@ -149,12 +151,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 html.kb-open .sheet:not(.tall) .panel { padding-bottom: calc(20px + var(--kbpad, 0px)); }
 
 html.kb-short .sheet.tall { bottom: var(--kb, 0px); transform: none; }
-html.kb-short .sheet.tall .panel { height: calc(var(--vvh, 100vh) - 12px); }
+html.kb-short .sheet.tall { top: 0; }
 /* The page behind an open sheet is pinned where it was scrolled to, so the keyboard cannot move it. */
 html.sheet-open { overflow: hidden; }
 html.sheet-open body { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) - var(--lock-y, 0px)); overflow: hidden; }
 html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
-.sheet .grab { display: none; }
 .sheet h3 { font-family: var(--display); font-size: 20px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .sheet h3 button { border: 0; background: var(--sunk); border-radius: 50%; width: 32px; height: 32px; cursor: pointer; font-size: 16px; }
 .tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }

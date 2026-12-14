@@ -4,16 +4,16 @@ import { AI } from "../services/ai.js";
 import { canTranslate } from "../services/off.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, revealDelta, scale, sheetHeight } from "../util.js";
+import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, revealDelta, scale } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
 export function closeSheet() { ui.sheet = null; shown = null; $("#sheetRoot").innerHTML = ""; trackKeyboard(false); }
 let shown = null; // the sheet object currently on screen
 
-/* The keyboard slides over the sheet, as in iOS apps: every sheet stays where it is and the keyboard covers
-   its lower part. The sheet keeps its height (locked in px while the keyboard is up) and gets bottom padding
-   as tall as the covered part (--kbpad), so any field can be scrolled up above the keyboard. */
+/* The keyboard slides over the sheet, as in iOS apps: the full-screen sheet stays where it is and the keyboard
+   covers its lower part. While it is up the panel gets bottom padding as tall as the covered part (--kbpad),
+   so any field can be scrolled up above the keyboard. */
 let lastKb = 0;
 function fitToKeyboard(ev) {
   const vv = window.visualViewport, st = document.documentElement.style;
@@ -31,16 +31,6 @@ function fitToKeyboard(ev) {
   // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
   const short = open && vv.height < 0.45 * html.clientHeight;
   html.classList.toggle("kb-short", short);
-  const panel = document.querySelector("#sheetRoot .sheet:not(.tall) .panel");
-  if (panel && open) {
-    // Its own height is measured once, without the padding (a redraw with the keyboard up still has kb-open);
-    // a sheet shorter than the keyboard grows just enough to stay partly in view above it.
-    if (!panel.dataset.h || panel.dataset.w !== String(html.clientWidth)) {
-      html.classList.remove("kb-open"); panel.style.height = "";
-      panel.dataset.h = panel.offsetHeight; panel.dataset.w = html.clientWidth; // measured again after a rotation
-    }
-    panel.style.height = sheetHeight(+panel.dataset.h, cover, html.clientHeight) + "px";
-  } else if (panel?.dataset.h) { panel.style.height = ""; delete panel.dataset.h; delete panel.dataset.w; }
   st.setProperty("--kbpad", (open ? cover : 0) + "px");
   html.classList.toggle("kb-open", open);
   // Only when focus moves or the keyboard changes size, so scrolling the form while typing is left alone.
@@ -153,12 +143,11 @@ export function renderSheet() {
   else if (s.step === "editEntry") inner = sheetAmount(s);
   const keepFocus = document.activeElement && root.contains(document.activeElement) ? document.activeElement.id : null;
   const selStart = keepFocus ? document.activeElement.selectionStart : null;
-  root.innerHTML = `<div class="scrim"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel"><div class="grab"></div>${inner}</div></div>`;
+  root.innerHTML = `<div class="scrim"></div><div class="sheet${s.step === "search" ? " tall" : ""}" role="dialog" aria-modal="true"><div class="panel">${inner}</div></div>`;
   const kept = keepFocus && document.getElementById(keepFocus);
   if (kept) { kept.focus(); try { if (selStart != null) kept.setSelectionRange(selStart, selStart); } catch {} }
   else if (fresh) { const af = root.querySelector("[data-autofocus]"); if (af) af.focus(); } // a closed keyboard stays closed
   if (s.step === "search") watchSearchHead(root);
-  else fitToKeyboard(); // a redraw while typing: the new panel needs its height locked again
 }
 
 export function sheetSearch(s) {
