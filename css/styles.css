@@ -215,6 +215,13 @@ html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
 /* My foods: the search box and Create food stick just below the top bar; .away slides them up behind it
    while the list scrolls down (watchFoodsHead in js/ui/views.js). */
 .fhead { position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--top-h, 58px)); z-index: 4; background: var(--bg); display: grid; gap: 8px; padding-bottom: 12px; transition: transform .2s ease; }
+.frow2 { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.frow2 select { width: auto; }
+/* My foods row: the product (tap to edit) and a round "+" that adds it to today's diary. */
+.frow { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.frow:last-child { border-bottom: 0; }
+.frow .item { border-bottom: 0; flex: 1; min-width: 0; padding-right: 6px; }
+.fadd { flex: none; width: 34px; height: 34px; margin-right: 12px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 22px; line-height: 1; font-weight: 600; cursor: pointer; display: grid; place-items: center; }
 .fhead.away { transform: translateY(calc(-100% - var(--top-h, 58px))); }
 @media (prefers-reduced-motion: reduce) { .fhead { transition: none; } }
 /* A sheet fixes the body at -lock-y, which ends sticky: hold the head where it was stuck (as header.top above). */

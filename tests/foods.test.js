@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { genericFoods, isOwnFood, mealForHour, makeMatcher, matchesQuery, ownFoodIds, searchFoods, stem } from "../js/data/foods.js";
+import { genericFoods, isOwnFood, mealForHour, sortFoods, makeMatcher, matchesQuery, ownFoodIds, searchFoods, stem } from "../js/data/foods.js";
 import { norm } from "../js/util.js";
 
 test("products the user made are own; Open Food Facts and generic ones are not", () => {
@@ -109,4 +109,14 @@ test("mealForHour picks the meal by the time of day", () => {
   assert.equal(mealForHour(15), "lunch");
   assert.equal(mealForHour(16), "dinner");
   assert.equal(mealForHour(23), "dinner");
+});
+test("sortFoods orders My foods by date added or by name, both ways", () => {
+  const list = [{ name: "Banan", createdAt: 2 }, { name: "ąbc", createdAt: 3 }, { name: "Apple", createdAt: 1 }, { name: "cherry", createdAt: 2 }];
+  const names = mode => sortFoods(list, mode).map(f => f.name);
+  assert.deepEqual(names("new"), ["ąbc", "Banan", "cherry", "Apple"]); // same time: by name
+  assert.deepEqual(names("old"), ["Apple", "Banan", "cherry", "ąbc"]);
+  assert.deepEqual(names("az"), ["ąbc", "Apple", "Banan", "cherry"]);
+  assert.deepEqual(names("za"), ["cherry", "Banan", "Apple", "ąbc"]);
+  assert.deepEqual(names("bogus"), names("az"));
+  assert.equal(list[0].name, "Banan"); // the list itself is not changed
 });

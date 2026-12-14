@@ -255,7 +255,6 @@ export function sheetFood(s) {
   const v = k => f[k] == null ? "" : esc(f[k]);
   return `<h3>${s.id || s.backTo ? t("food.edit") : t("food.new")}${closeBtn()}</h3>
     <form class="stack" id="foodForm">
-      ${s.id && !s.meal ? `<button type="button" class="btn primary" data-act="foodToDiary">${t("amount.add")}</button>` : ""}
       <button type="button" class="btn withicon" data-act="labelIntoForm" ${s.busy ? "disabled" : ""}>${ICON.label}<span>${s.busy ? t("food.reading") : t("food.fromLabel")}</span></button>
       <p class="small muted" style="margin:0">${t("food.fromLabelHint")}</p>
       <div class="status ${s.err ? "err" : ""}">${esc(s.status || "")}</div>

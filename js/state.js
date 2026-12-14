@@ -6,6 +6,7 @@ export const S = {
   mode: "loading", // loading | db | local | error
   tab: "diary",
   foodsQ: "", // the search typed in My foods
+  foodsSort: "az", // My foods order: FOOD_SORTS in data/foods.js
   date: today(),
   calMonth: null, // the month shown in the open Diary calendar ("YYYY-MM"), null when it is closed
   goals: { ...DEFAULT_GOALS },

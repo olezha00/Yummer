@@ -1,6 +1,6 @@
 import { applyStaticText, bindEvents } from "./actions.js";
 import { setLang, tText } from "./i18n.js";
-import { DEFAULT_GOALS } from "./data/foods.js";
+import { DEFAULT_GOALS, FOOD_SORTS } from "./data/foods.js";
 import { IDB, sanitizeGoals, watchDay } from "./data/store.js";
 import { AI } from "./services/ai.js";
 import { watchForUpdates } from "./services/updates.js";
@@ -14,6 +14,7 @@ async function init() {
     setLang(await IDB.get("kv", "lang")); applyStaticText();
     try { if (navigator.storage && navigator.storage.persist) S.persisted = await navigator.storage.persist(); } catch {}
     const g = sanitizeGoals(await IDB.get("kv", "goals")); if (g) { S.goals = g; S.goalsSet = true; } else S.goals = { ...DEFAULT_GOALS };
+    const fs = await IDB.get("kv", "foodsSort"); if (FOOD_SORTS.includes(fs)) S.foodsSort = fs;
     const ai = await IDB.get("kv", "ai");
     if (ai) { AI.provider = ai.provider || "gemini"; AI.keys = { ...AI.keys, ...(ai.keys || {}) }; AI.geminiModel = ai.geminiModel || AI.geminiModel; }
     S.mode = "ready";

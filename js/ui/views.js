@@ -1,4 +1,4 @@
-import { DEFAULT_GOALS, isOwnFood, meals, ownFoodIds, searchFoods } from "../data/foods.js";
+import { DEFAULT_GOALS, FOOD_SORTS, isOwnFood, meals, ownFoodIds, searchFoods, sortFoods } from "../data/foods.js";
 import { deviceLang, DICTS, I18N, LANGS, locale, raw, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { APP_VERSION } from "../services/updates.js";
@@ -72,16 +72,18 @@ export function viewFoods() {
   if (!S.foods.length) return h + `<button class="btn primary block" data-act="newFood" style="margin-bottom:12px">${t("foods.create")}</button><div class="card empty">${t("foods.empty")}</div>`;
   h += `<div class="fhead" id="fhead">
     <input autocomplete="off" type="search" id="fq" placeholder="${t("foods.search")}" aria-label="${t("foods.search")}" value="${esc(S.foodsQ)}" autocorrect="on" spellcheck="true" enterkeyhint="search">
-    <button class="btn primary block" data-act="newFood">${t("foods.create")}</button></div>`;
+    <div class="frow2"><select id="fsort" aria-label="${t("foods.sortAria")}">${FOOD_SORTS.map(k => `<option value="${k}" ${S.foodsSort === k ? "selected" : ""}>${t("foods.sort." + k)}</option>`).join("")}</select>
+    <button class="btn primary" data-act="newFood">${t("foods.create")}</button></div></div>`;
   return h + `<div id="fbody">${foodsBody()}</div>`;
 }
 
 export function foodsBody() {
-  const sorted = [...S.foods].sort((a, b) => a.name.localeCompare(b.name));
+  const sorted = sortFoods(S.foods, S.foodsSort);
   const foods = searchFoods(sorted, S.foodsQ);
   if (!foods.length) return `<div class="card empty">${t("foods.nothing", { q: S.foodsQ.trim() })}</div>`;
-  return `<div class="list">${foods.map(f => `<button class="item" data-act="editFood" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</span>${isOwnFood(f) ? ownTag() : ""}</div>
-    <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button>`).join("")}</div>`;
+  // Tapping a product edits it; the "+" after its calories adds it to today's diary.
+  return `<div class="list">${foods.map(f => `<div class="frow"><button class="item" data-act="editFood" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</span>${isOwnFood(f) ? ownTag() : ""}</div>
+    <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button><button class="fadd" data-act="foodAdd" data-id="${esc(f.id)}" aria-label="${t("foods.addAria", { name: f.name })}">+</button></div>`).join("")}</div>`;
 }
 
 /* My foods' sticky head: hidden while the page scrolls down, back as soon as it scrolls up (its own rule,

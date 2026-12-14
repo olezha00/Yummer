@@ -120,6 +120,14 @@ export const ownFoodIds = foods => new Set(foods.filter(isOwnFood).map(f => f.id
 export const MEAL_KEYS = ["breakfast", "lunch", "dinner", "snacks"];
 /** [[key, label]] in the current language. */
 export const meals = () => MEAL_KEYS.map(k => [k, tText("meal." + k)]);
+/** My foods orders: newest or oldest added first, A→Z or Z→A. */
+export const FOOD_SORTS = ["new", "old", "az", "za"];
+export function sortFoods(list, mode) {
+  const byName = (a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
+  const t = f => +f.createdAt || 0; // same time: by name, A→Z
+  const cmp = { new: (a, b) => t(b) - t(a) || byName(a, b), old: (a, b) => t(a) - t(b) || byName(a, b), az: byName, za: (a, b) => byName(b, a) }[mode] || byName;
+  return [...list].sort(cmp);
+}
 /** The meal that fits the time of day, for adding a food outside a meal's own + button. */
 export const mealForHour = h => h < 11 ? "breakfast" : h < 16 ? "lunch" : "dinner";
 export const DEFAULT_GOALS = { kcal: 2200, protein: 140, fat: 70, carbs: 250 };
