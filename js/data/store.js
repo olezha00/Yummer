@@ -1,3 +1,4 @@
+import { DEFAULT_GOALS } from "./foods.js";
 import { changed, S } from "../state.js";
 import { tText } from "../i18n.js";
 import { clean, norm, uid2 } from "../util.js";
@@ -7,14 +8,25 @@ export const IDB = {
   db: null,
   open() {
     return new Promise((res, rej) => {
-      const rq = indexedDB.open("yummer", 1);
-      rq.onupgradeneeded = () => {
+      const rq = indexedDB.open("yummer", 2);
+      rq.onupgradeneeded = ev => {
         const d = rq.result;
-        const en = d.createObjectStore("entries", { keyPath: "id" }); en.createIndex("date", "date"); en.createIndex("createdAt", "createdAt");
-        d.createObjectStore("foods", { keyPath: "id" });
-        d.createObjectStore("kv");
+        if (ev.oldVersion < 1) {
+          const en = d.createObjectStore("entries", { keyPath: "id" }); en.createIndex("date", "date"); en.createIndex("createdAt", "createdAt");
+          d.createObjectStore("foods", { keyPath: "id" });
+          d.createObjectStore("kv");
+        }
+        // Version 2: the outbox lists local changes not yet sent to the cloud ("entries:<id>", "foods:<id>", "kv:goals").
+        if (ev.oldVersion < 2) d.createObjectStore("outbox", { keyPath: "k" });
       };
-      rq.onsuccess = () => { this.db = rq.result; res(); };
+      rq.onsuccess = () => {
+        this.db = rq.result;
+        // A newer version of the app in another tab wants to upgrade the database: let it, and reload into it.
+        this.db.onversionchange = () => { this.db.close(); location.reload(); };
+        res();
+      };
+      // An older version open in another tab holds the database: say so instead of loading for ever.
+      rq.onblocked = () => rej(new Error(tText("app.storageBlocked")));
       rq.onerror = () => rej(rq.error);
     });
   },
@@ -31,14 +43,24 @@ export const IDB = {
   get(store, key) { return this.tx(store, "readonly", st => st.get(key)); },
   del(store, key) { return this.tx(store, "readwrite", st => st.delete(key)); },
   clear(store) { return this.tx(store, "readwrite", st => st.clear()); },
-  /** Writes many records in ONE readwrite transaction: { storeName: [records] }. */
-  putMany(byStore) {
-    const names = Object.keys(byStore);
-    return new Promise((res, rej) => {
-      const txn = this.db.transaction(names, "readwrite");
-      for (const n of names) { const st = txn.objectStore(n); for (const v of byStore[n]) st.put(v); }
+  /**
+   * Writes local changes in ONE transaction and notes each one in the outbox, so cloud sync sends it.
+   * ops: [{ store, value, key? }] to put, [{ store, del: key }] to delete. Then tells the sync (onLocalWrite).
+   */
+  async commit(ops) {
+    if (!ops.length) return;
+    const names = [...new Set(ops.map(o => o.store)), "outbox"];
+    await new Promise((res, rej) => {
+      const txn = this.db.transaction(names, "readwrite"), ob = txn.objectStore("outbox");
+      for (const o of ops) {
+        const st = txn.objectStore(o.store), del = "del" in o;
+        if (del) st.delete(o.del); else if (o.key !== undefined) st.put(o.value, o.key); else st.put(o.value);
+        const key = del ? o.del : o.key !== undefined ? o.key : o.value.id;
+        ob.put({ k: o.store + ":" + key, store: o.store, id: key, seq: nextSeq() });
+      }
       txn.oncomplete = () => res(); txn.onerror = () => rej(txn.error); txn.onabort = () => rej(txn.error);
     });
+    hooks.localWrite();
   },
   /** Walks an index newest-first and stops as soon as visit() returns false. */
   scanDesc(store, index, visit) {
@@ -50,25 +72,106 @@ export const IDB = {
     });
   },
 };
+/* Outbox records carry a growing seq: sync removes a record only if it was not changed again while sending. */
+let seqN = 0;
+const nextSeq = () => Date.now() * 1000 + (seqN++ % 1000);
+/** Set by main.js: called after every local change, so the cloud sync can send it soon. */
+export const hooks = { localWrite() {} };
+
 export async function reloadFoods() { S.foods = await IDB.all("foods"); changed(); }
 export async function watchDay() { const d = S.date; const list = await IDB.byDate(d); if (S.date === d) { S.entries = list; changed(); } }
 
+export async function reloadGoals() {
+  const g = sanitizeGoals(await IDB.get("kv", "goals"));
+  S.goals = g || { ...DEFAULT_GOALS }; S.goalsSet = !!g; changed();
+}
+
+/* ---------- What cloud sync needs from the device storage (services/sync.js) ---------- */
+const SANITIZE = { entries: e => sanitizeEntry(e), foods: f => sanitizeFood(f) };
+function txnDone(txn) { return new Promise((res, rej) => { txn.oncomplete = () => res(); txn.onerror = () => rej(txn.error); txn.onabort = () => rej(txn.error); }); }
+export const Local = {
+  /** Every local change not yet sent: [{ k, store, id, seq }]. */
+  pending() { return IDB.all("outbox"); },
+  /** Forgets sent changes, except those changed again while they were being sent (another seq). */
+  done(list) {
+    const txn = IDB.db.transaction("outbox", "readwrite"), ob = txn.objectStore("outbox");
+    for (const r of list) { const g = ob.get(r.k); g.onsuccess = () => { if (g.result && g.result.seq === r.seq) ob.delete(r.k); }; }
+    return txnDone(txn);
+  },
+  /** Notes every entry and product on this device (and the goals, if asked) for sending: the first sign-in uploads them. */
+  async markAll(withGoals) {
+    const txn = IDB.db.transaction(["entries", "foods", "outbox"], "readwrite"), ob = txn.objectStore("outbox");
+    for (const store of ["entries", "foods"]) {
+      const rq = txn.objectStore(store).getAllKeys();
+      rq.onsuccess = () => { for (const id of rq.result) ob.put({ k: store + ":" + id, store, id, seq: nextSeq() }); };
+    }
+    if (withGoals) ob.put({ k: "kv:goals", store: "kv", id: "goals", seq: nextSeq() });
+    await txnDone(txn);
+  },
+  /**
+   * Stores rows that came from the cloud: [{ id, data, deleted }] for entries and foods. A record changed on this
+   * device and not sent yet is left alone: the local change goes up next and wins. Only valid records are stored.
+   * Returns { changed: records that really changed here, skipped: rows that failed validation }.
+   */
+  async apply(store, rows) {
+    let changed = 0, skipped = 0;
+    const txn = IDB.db.transaction([store, "outbox"], "readwrite"), st = txn.objectStore(store), ob = txn.objectStore("outbox");
+    for (const row of rows) {
+      const v = row.deleted ? null : SANITIZE[store](row.data);
+      if (!row.deleted && !(v && v.id === row.id)) { skipped++; continue; }
+      const g = ob.get(store + ":" + row.id);
+      g.onsuccess = () => {
+        if (g.result) return;
+        const cur = st.get(row.id);
+        cur.onsuccess = () => {
+          if (row.deleted) { if (cur.result) { st.delete(row.id); changed++; } return; }
+          const next = clean(v);
+          // Compare the validated forms, so a different key order alone does not count as a change.
+          const was = cur.result && SANITIZE[store](cur.result);
+          if (!was || JSON.stringify(clean(was)) !== JSON.stringify(next)) { st.put(next); changed++; }
+        };
+      };
+    }
+    await txnDone(txn);
+    return { changed, skipped };
+  },
+  /** Goals from the cloud; skipped while a local change to them waits to be sent. True when stored. */
+  async applyGoals(goals) {
+    const g = sanitizeGoals(goals); if (!g) return false;
+    let stored = false;
+    const txn = IDB.db.transaction(["kv", "outbox"], "readwrite"), ob = txn.objectStore("outbox");
+    const rq = ob.get("kv:goals");
+    rq.onsuccess = () => { if (!rq.result) { txn.objectStore("kv").put(g, "goals"); stored = true; } };
+    await txnDone(txn);
+    return stored;
+  },
+  /** Removes the diary from this device (entries, products, goals, unsent changes, sync position). */
+  async wipe() {
+    const txn = IDB.db.transaction(["entries", "foods", "outbox", "kv"], "readwrite");
+    for (const s of ["entries", "foods", "outbox"]) txn.objectStore(s).clear();
+    const kv = txn.objectStore("kv"); kv.delete("goals"); kv.delete("sync");
+    await txnDone(txn);
+    S.entries = []; S.foods = [];
+    await reloadGoals();
+  },
+};
+
 export const Data = {
-  async saveGoals(g) { S.goals = g; S.goalsSet = true; await IDB.put("kv", g, "goals"); changed(); },
-  async addFood(f) { const id = uid2(); await IDB.put("foods", clean({ ...f, id, createdAt: Date.now() })); await reloadFoods(); return id; },
-  async updateFood(id, f) { const cur = await IDB.get("foods", id); await IDB.put("foods", clean({ ...cur, ...f, id })); await reloadFoods(); },
-  async deleteFood(id) { await IDB.del("foods", id); await reloadFoods(); },
+  async saveGoals(g) { S.goals = g; S.goalsSet = true; await IDB.commit([{ store: "kv", value: g, key: "goals" }]); changed(); },
+  async addFood(f) { const id = uid2(); await IDB.commit([{ store: "foods", value: clean({ ...f, id, createdAt: Date.now() }) }]); await reloadFoods(); return id; },
+  async updateFood(id, f) { const cur = await IDB.get("foods", id); await IDB.commit([{ store: "foods", value: clean({ ...cur, ...f, id }) }]); await reloadFoods(); },
+  async deleteFood(id) { await IDB.commit([{ store: "foods", del: id }]); await reloadFoods(); },
   async addEntry(e) { await this.addEntries([e]); },
   /** Adds several diary entries in one transaction and refreshes the day once. */
   async addEntries(list) {
     const now = Date.now();
-    await IDB.putMany({ entries: list.map((e, i) => clean({ ...e, id: uid2(), createdAt: now + i })) });
+    await IDB.commit(list.map((e, i) => ({ store: "entries", value: clean({ ...e, id: uid2(), createdAt: now + i }) })));
     await watchDay();
   },
-  async updateEntry(id, e) { const cur = (await IDB.get("entries", id)) || {}; await IDB.put("entries", clean({ ...cur, ...e, id })); await watchDay(); },
+  async updateEntry(id, e) { const cur = (await IDB.get("entries", id)) || {}; await IDB.commit([{ store: "entries", value: clean({ ...cur, ...e, id }) }]); await watchDay(); },
   /** Puts back an entry exactly as it was (Undo after a delete). */
-  async restoreEntry(e) { await IDB.put("entries", e); await watchDay(); },
-  async deleteEntry(id) { await IDB.del("entries", id); await watchDay(); },
+  async restoreEntry(e) { await IDB.commit([{ store: "entries", value: e }]); await watchDay(); },
+  async deleteEntry(id) { await IDB.commit([{ store: "entries", del: id }]); await watchDay(); },
   async recent() {
     // Newest first via the createdAt index; stops after 12 distinct foods instead of loading the whole diary.
     const seen = new Set(), out = [];
@@ -86,7 +189,8 @@ export const Data = {
     if (!d || d.app !== "yummer" || !Array.isArray(d.entries) || !Array.isArray(d.foods)) throw new Error(tText("backup.notYummer"));
     const foods = d.foods.map(sanitizeFood).filter(Boolean), entries = d.entries.map(sanitizeEntry).filter(Boolean);
     const goals = sanitizeGoals(d.goals);
-    await IDB.putMany({ foods, entries });   // one transaction: all records land, or none do
+    // one transaction: all records land, or none do
+    await IDB.commit([...foods.map(value => ({ store: "foods", value })), ...entries.map(value => ({ store: "entries", value }))]);
     if (goals) await this.saveGoals(goals);
     await reloadFoods(); await watchDay();
     return { foods: foods.length, entries: entries.length, skipped: d.foods.length + d.entries.length - foods.length - entries.length };

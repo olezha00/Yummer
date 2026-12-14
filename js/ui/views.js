@@ -1,6 +1,8 @@
 import { DEFAULT_GOALS, FOOD_SORTS, isOwnFood, meals, ownFoodIds, searchFoods, sortFoods } from "../data/foods.js";
-import { deviceLang, DICTS, I18N, LANGS, locale, raw, t } from "../i18n.js";
+import { deviceLang, DICTS, I18N, LANGS, locale, raw, t, tText } from "../i18n.js";
 import { AI } from "../services/ai.js";
+import { Cloud, cloudErrorText } from "../services/cloud.js";
+import { Sync } from "../services/sync.js";
 import { APP_VERSION } from "../services/updates.js";
 import { S } from "../state.js";
 import { $, dateLabel, dateSub, esc, fm, fromKey, stickyHeadState, keyboardInset, monthGrid, today } from "../util.js";
@@ -36,6 +38,7 @@ export function viewDiary() {
   let h = "";
   if (S.mode === "error") return `<div class="banner warn">${esc(S.error)}</div>`;
   if (!S.goalsSet && S.mode !== "loading") h += `<div class="banner">${t("diary.defaultGoals", { kcal: DEFAULT_GOALS.kcal })} <button class="btn" data-act="tab" data-tab="settings" style="padding:4px 10px;margin-left:4px">${t("diary.setGoals")}</button></div>`;
+  if (!Cloud.user && !S.acctBannerOff && S.mode !== "loading") h += `<div class="banner acct">${t("account.bannerText")} <button class="btn" data-act="tab" data-tab="settings" style="padding:4px 10px;margin-left:4px">${t("account.bannerGo")}</button><button class="bx" data-act="acctBannerOff" aria-label="${t("common.close")}">✕</button></div>`;
   h += `<section class="summary">${dial(tot, g)}<div class="macros">
       ${macroBar(t("macro.protein"), "protein", tot, g, "--protein")}${macroBar(t("macro.fat"), "fat", tot, g, "--fat")}${macroBar(t("macro.carbs"), "carbs", tot, g, "--carbs")}</div>
       <div class="kcalline num"><span>${t("diary.eaten", { n: raw(`<b>${Math.round(tot.kcal)}</b>`) })}</span><span>${t("diary.goal", { n: raw(`<b>${g.kcal}</b>`) })}</span></div></section>`;
@@ -129,9 +132,69 @@ export function watchFoodsHead() {
   document.fonts?.ready.then(measureFoodsHead);
 }
 
+/** One line about the cloud copy: synced at, syncing, offline, waiting changes or the error. Plain text. */
+export function syncLine() {
+  const at = Sync.lastAt ? new Date(Sync.lastAt).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : "";
+  if (Sync.status === "busy") return tText("sync.busy");
+  if (Sync.status === "offline") return tText("sync.offline", { n: Sync.pending });
+  if (Sync.status === "error") return tText("sync.failed", { msg: cloudErrorText(Sync.error) });
+  const skipped = Sync.skipped ? " " + tText("sync.skipped", { n: Sync.skipped }) : "";
+  if (Sync.status === "ok") return (Sync.pending ? tText("sync.pending", { n: Sync.pending }) : tText("sync.done", { time: at })) + skipped;
+  return "";
+}
+
+/** Settings → Account: sign in or create an account; when signed in, the sync state and Sign out. */
+export function viewAccount() {
+  const a = S.acct, u = Cloud.user;
+  let h = `<div class="section-title">${t("account.title")}</div>`;
+  if (a.notice) h += `<div class="banner${a.notice.err ? " warn" : ""}">${esc(a.notice.text)}</div>`;
+  if (a.recovery) {
+    return h + `<form class="card stack" id="newPassForm">
+      <p class="small" style="margin:0">${t("account.newPassFor", { email: a.recovery.email || "…" })}</p>
+      <div class="field"><label for="a-newpass">${t("account.newPass")}</label><input id="a-newpass" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button class="btn primary" type="submit">${t("account.savePass")}</button>
+      <button class="btn" type="button" data-act="acctCancelRecovery">${t("account.cancel")}</button>
+      <div class="status" id="acctStatus"></div></form>`;
+  }
+  if (u) {
+    return h + `<div class="card stack">
+      <p class="small" style="margin:0">${t("account.signedInAs", { email: u.email })}</p>
+      <p class="small muted" style="margin:0">${t("account.syncIntro")}</p>
+      <div class="status" id="syncStatus">${esc(syncLine())}</div>
+      <button class="btn" data-act="syncNow">${t("sync.now")}</button>
+      <p class="small muted" style="margin:0">${t("account.signOutHint")}</p>
+      <button class="btn danger" data-act="${a.confirmOut ? "signOut" : "askSignOut"}">${a.confirmOut ? t("account.confirmSignOut") : t("account.signOut")}</button>
+      <div class="status" id="acctStatus"></div></div>`;
+  }
+  const up = a.mode === "signup";
+  const expired = Cloud.expired && !a.notice ? `<p class="small" style="margin:0">${t("account.expired", { email: Cloud.expired.email })}</p>` : "";
+  if (a.sent) {
+    return h + `<div class="card stack">
+      <p class="small" style="margin:0">${t("account.letterSent", { email: a.sent })}</p>
+      <p class="small muted" style="margin:0">${t("account.letterHint")}</p>
+      <button class="btn primary" data-act="acctToSignIn">${t("account.toSignIn")}</button>
+      <button class="btn" data-act="acctResend">${t("account.resend")}</button>
+      <div class="status" id="acctStatus"></div></div>`;
+  }
+  return h + `<form class="card stack" id="accountForm">
+    <p class="small muted" style="margin:0">${t("account.intro")}</p>${expired}
+    <div class="seg" role="group" aria-label="${t("account.title")}">
+      <button type="button" data-act="acctMode" data-m="signin" aria-pressed="${!up}">${t("account.signIn")}</button>
+      <button type="button" data-act="acctMode" data-m="signup" aria-pressed="${up}">${t("account.signUp")}</button>
+    </div>
+    <div class="field"><label for="a-email">${t("account.email")}</label><input id="a-email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email" enterkeyhint="next" value="${esc(a.email)}" required></div>
+    <div class="field"><label for="a-pass">${t("account.password")}</label><input id="a-pass" type="password" autocomplete="${up ? "new-password" : "current-password"}" ${up ? 'minlength="8"' : ""} enterkeyhint="go" required></div>
+    ${up ? `<p class="small muted" style="margin:0">${t("account.passHint")}</p>` : ""}
+    <button class="btn primary" type="submit">${up ? t("account.create") : t("account.signIn")}</button>
+    ${up ? "" : `<button class="btn" type="button" data-act="acctForgot">${t("account.forgot")}</button>`}
+    ${a.unconfirmed ? `<button class="btn" type="button" data-act="acctResend">${t("account.resend")}</button>` : ""}
+    <div class="status" id="acctStatus"></div>
+  </form>`;
+}
+
 export function viewSettings() {
   const masked = AI.key ? AI.key.slice(0, 4) + "…" + AI.key.slice(-4) : "";
-  return viewGoals() + viewLanguage() + `
+  return viewAccount() + `<div style="margin-top:22px">${viewGoals()}</div>` + viewLanguage() + `
   <div class="section-title" style="margin-top:22px">${t("ai.title")}</div>
   <form class="card stack" id="keyForm">
     <p class="small muted" style="margin:0">${t("ai.intro")}</p>
@@ -151,7 +214,7 @@ export function viewSettings() {
   </form>
   <div class="section-title" style="margin-top:22px">${t("backup.title")}</div>
   <div class="card stack">
-    <p class="small muted" style="margin:0">${t("backup.intro")}</p>
+    <p class="small muted" style="margin:0">${Cloud.user ? t("backup.introCloud") : t("backup.intro")}</p>
     <div class="grid2"><button class="btn" data-act="export">${t("backup.export")}</button><button class="btn" data-act="import">${t("backup.import")}</button></div>
     <div class="status" id="bkStatus"></div>
   </div>

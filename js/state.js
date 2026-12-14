@@ -13,6 +13,10 @@ export const S = {
   foods: [],
   entries: [],
   sample: null, imagesOK: false,
+  // Account card in Settings: mode signin | signup; sent = email a confirmation letter went to;
+  // notice = { text, err } after an email link; recovery = { token, email } while setting a new password.
+  acct: { mode: "signin", email: "", sent: null, notice: null, recovery: null, confirmOut: false, unconfirmed: false },
+  acctBannerOff: false, // the Diary hint to sign in was closed
 };
 
 /** UI state for the bottom sheet that is currently open (null when closed). */

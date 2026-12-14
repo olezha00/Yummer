@@ -3,12 +3,14 @@ import { I18N, setLang, tText } from "./i18n.js";
 import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
 import { AI, ITEMS_SCHEMA, estimateFood, readLabel, saveAISettings } from "./services/ai.js";
+import { Cloud, cloudErrorText } from "./services/cloud.js";
+import { link, signOut, Sync, syncNow } from "./services/sync.js";
 import { checkDigitOk, decodeBarcode, startScanner, stopScanner } from "./services/barcode.js";
 import { hasTranslation, offAutoSearch, offByBarcode, offComplete, offErrorText, offSearchLive } from "./services/off.js";
 import { S, ui } from "./state.js";
 import { bindSwipe, closeOpenRow } from "./ui/swipe.js";
 import { closeSheet, openSheet, previewHTML, readFoodForm, renderSheet, setStatus } from "./ui/sheet.js";
-import { clearToast, foodsBody, measureFoodsHead, render, toast, watchFoodsHead } from "./ui/views.js";
+import { clearToast, foodsBody, measureFoodsHead, render, syncLine, toast, watchFoodsHead } from "./ui/views.js";
 import { $, pickedDate, r1, scale, shift, shiftMonth, today } from "./util.js";
 
 /* ---------- Photos (barcode or label) ---------- */
@@ -207,6 +209,67 @@ export async function doExport() {
   } catch (e) { if (st && e.name !== "AbortError") { st.className = "status err"; st.textContent = tText("backup.exportFailed", { msg: e.message }); } }
 }
 
+/* ---------- Account ---------- */
+/** Where links in Supabase letters lead back to: this page, without any # part. */
+const appURL = () => location.origin + location.pathname;
+function acctStatus(text, err) { const st = $("#acctStatus"); if (st) { st.className = "status" + (err ? " err" : ""); st.textContent = text; } }
+const busyBtn = (form, on) => { const b = form?.querySelector("[type=submit]"); if (b) b.disabled = on; };
+
+async function submitAccount(form) {
+  const email = ($("#a-email").value || "").trim().toLowerCase(), pass = $("#a-pass").value || "";
+  S.acct.email = email; S.acct.notice = null;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return acctStatus(tText("account.err.badEmail"), true);
+  if (S.acct.mode === "signup" && pass.length < 8) return acctStatus(tText("account.err.short"), true);
+  if (!pass) return acctStatus(tText("account.err.noPass"), true);
+  busyBtn(form, true); acctStatus(tText(S.acct.mode === "signup" ? "account.creating" : "account.signingIn"));
+  try {
+    if (S.acct.mode === "signup") {
+      const r = await Cloud.signUp(email, pass, appURL());
+      if (r.confirm) { S.acct.sent = email; render(); return; }
+    } else await Cloud.signIn(email, pass);
+    try { await link(Cloud.user); }
+    catch (e) { await Cloud.signOut(); throw e; }
+    S.acct.unconfirmed = false; S.acct.confirmOut = false; render();
+    toast(tText("account.welcome"));
+    syncNow();
+  } catch (e) {
+    busyBtn(form, false);
+    if (e?.code === "email_not_confirmed" && !S.acct.unconfirmed) { S.acct.unconfirmed = true; render(); }
+    acctStatus(e?.code === "other_account" ? tText("account.err.otherAccount", { email: e.message }) : cloudErrorText(e), true);
+  }
+}
+
+async function submitNewPassword(form) {
+  const pass = $("#a-newpass").value || "", r = S.acct.recovery;
+  if (pass.length < 8) return acctStatus(tText("account.err.short"), true);
+  busyBtn(form, true); acctStatus(tText("account.saving"));
+  try {
+    const email = await Cloud.setPassword(r.token, pass);
+    S.acct = { ...S.acct, recovery: null, mode: "signin", email: email || r.email || S.acct.email, notice: { text: tText("account.passChanged") } };
+    render();
+  } catch (e) { busyBtn(form, false); acctStatus(cloudErrorText(e), true); }
+}
+
+/**
+ * The page was opened from a Supabase letter (#access_token… or #error… after the address). The token is never
+ * used to sign in: a link someone else sent could otherwise put this diary into their account. A confirmation
+ * just says the email is confirmed; a password reset lets the person choose a new password with it.
+ */
+export async function handleAuthLink(info) {
+  S.tab = "settings";
+  if (info.error) { S.acct.notice = { err: true, text: tText(/expired/i.test(info.error) ? "account.linkExpired" : "account.linkFailed", { msg: info.description }) }; render(); return; }
+  if (info.type === "recovery") {
+    const rec = S.acct.recovery = { token: info.token, email: "" }; render();
+    try { const email = await Cloud.emailOf(info.token); if (S.acct.recovery === rec) { rec.email = email; render(); } }
+    catch (e) { if (S.acct.recovery === rec) { S.acct.recovery = null; S.acct.notice = { err: true, text: cloudErrorText(e) }; render(); } }
+    return;
+  }
+  S.acct.notice = { text: tText("account.confirmed") }; render();
+}
+
+/** Refreshes the sync line in Settings without redrawing the page (forms there may be half filled). */
+export function paintSync() { const el = $("#syncStatus"); if (el) { el.textContent = syncLine(); el.className = "status" + (Sync.status === "error" ? " err" : ""); } }
+
 /** Text that lives in index.html (scanner overlay): elements carry data-i18n="key". */
 export function applyStaticText() {
   for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = tText(el.dataset.i18n);
@@ -215,7 +278,7 @@ export function applyStaticText() {
 
 /* Return on the keyboard: in the product and goals forms it moves to the next field ("Next") and saves from the
    last one ("Done"); in the amount field it adds the food. Without this, Return in any field sent the form half filled. */
-const ENTER_FORMS = new Set(["foodForm", "goalsForm"]);
+const ENTER_FORMS = new Set(["foodForm", "goalsForm", "accountForm"]);
 function enterToNext(ev) {
   const el = ev.target;
   if (el.id === "amt") { ev.preventDefault(); el.blur(); document.querySelector('.sheet [data-act="addEntry"], .sheet [data-act="saveEntry"]')?.click(); return true; }
@@ -351,6 +414,32 @@ export function bindEvents() {
         else { const { id, source, ...keep } = f; openSheet({ step: "food", meal: s.meal, food: keep, backTo: back, status: tText("food.editFoundHint") }); }
         break;
       }
+      case "acctMode": S.acct.mode = b.dataset.m === "signup" ? "signup" : "signin"; S.acct.email = ($("#a-email")?.value || S.acct.email).trim(); S.acct.unconfirmed = false; render(); break;
+      case "acctToSignIn": S.acct = { ...S.acct, sent: null, mode: "signin", email: S.acct.sent || S.acct.email }; render(); break;
+      case "acctResend": {
+        const email = S.acct.sent || ($("#a-email")?.value || S.acct.email).trim().toLowerCase();
+        if (!email) return acctStatus(tText("account.err.badEmail"), true);
+        try { await Cloud.resend(email, appURL()); acctStatus(tText("account.resent", { email })); } catch (e) { acctStatus(cloudErrorText(e), true); }
+        break;
+      }
+      case "acctForgot": {
+        const email = ($("#a-email")?.value || "").trim().toLowerCase(); S.acct.email = email;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return acctStatus(tText("account.err.forgotEmail"), true);
+        try { await Cloud.recover(email, appURL()); acctStatus(tText("account.resetSent", { email })); } catch (e) { acctStatus(cloudErrorText(e), true); }
+        break;
+      }
+      case "acctCancelRecovery": S.acct.recovery = null; render(); break;
+      case "acctBannerOff": S.acctBannerOff = true; render(); try { await IDB.put("kv", true, "acctBannerOff"); } catch {} break;
+      case "syncNow": syncNow(); break;
+      case "askSignOut": S.acct.confirmOut = true; render(); break;
+      case "signOut": {
+        S.acct.confirmOut = false; b.disabled = true; acctStatus(tText("account.signingOut"));
+        let r;
+        try { r = await signOut(); } catch (e) { b.disabled = false; acctStatus(cloudErrorText(e), true); break; }
+        if (!r.ok) { render(); acctStatus(r.left ? tText("account.err.unsent", { n: r.left }) : tText("account.err.notSynced"), true); break; }
+        S.acct = { ...S.acct, sent: null, notice: null, mode: "signin" }; render(); toast(tText("account.signedOut"));
+        break;
+      }
       case "export": doExport(); break;
       case "import": $("#importInput").value = ""; $("#importInput").click(); break;
       case "testKey": testKey(); break;
@@ -419,6 +508,8 @@ export function bindEvents() {
       await safe(Data.saveGoals({ kcal: n("g-kcal") || DEFAULT_GOALS.kcal, protein: n("g-protein"), fat: n("g-fat"), carbs: n("g-carbs") }), tText("goals.saved"));
       S.goalsSet = true; render();
     }
+    if (ev.target.id === "accountForm") { await submitAccount(ev.target); return; }
+    if (ev.target.id === "newPassForm") { await submitNewPassword(ev.target); return; }
     if (ev.target.id === "keyForm") {
       const k = ($("#k-key").value || "").trim(), m = ($("#k-model")?.value || "").trim();
       if (m) AI.geminiModel = m;
@@ -460,6 +551,8 @@ export function bindEvents() {
     try { const r = await Data.importAll(JSON.parse(await f.text())); const st = $("#bkStatus"); if (st) { st.className = "status"; st.textContent = tText("backup.restored", { entries: r.entries, foods: r.foods }) + (r.skipped ? " " + tText("backup.skipped", { n: r.skipped }) : ""); } }
     catch (e) { const st = $("#bkStatus"); if (st) { st.className = "status err"; st.textContent = e.message || tText("backup.readFailed"); } }
   });
+  window.addEventListener("online", () => { if (Cloud.user) syncNow(); });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Cloud.user) syncNow(); });
   window.addEventListener("online", () => { if (ui.sheet && ui.sheet.step === "search") { scheduleOffSearch(); renderSheet(); } });
   window.addEventListener("offline", () => { if (ui.sheet && ui.sheet.step === "search") renderSheet(); });
 }
