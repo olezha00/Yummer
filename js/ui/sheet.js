@@ -4,7 +4,7 @@ import { AI } from "../services/ai.js";
 import { canTranslate } from "../services/off.js";
 import { S, ui } from "../state.js";
 import { dots, offCredit, ownTag, totals } from "./views.js";
-import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, revealDelta, scale } from "../util.js";
+import { $, esc, fm, headState, keepsKeyboard, keyboardInset, norm, panelBlocks, r1, revealDelta, scale, sheetHeight } from "../util.js";
 
 /* ---------- Sheet (add / edit flows) ---------- */
 export function openSheet(s) { ui.sheet = s; renderSheet(); }
@@ -24,24 +24,28 @@ function fitToKeyboard(ev) {
   const zoomed = Math.abs((vv.scale || 1) - 1) >= 0.01; // a pinch-zoom pan is not a keyboard pan
   st.setProperty("--vvtop", (zoomed ? 0 : Math.max(0, vv.offsetTop)) + "px");
   const a = document.activeElement; // pinch-zoom also shrinks the visual viewport: only a focused field means a keyboard
-  const open = kb > 80 && !zoomed && !!a?.closest?.(".sheet") && keepsKeyboard(a);
+  // The sheet moves down with the visible area (--vvtop), so the keyboard covers layout height − visible height
+  // of it, whether or not iOS has panned (keyboardInset subtracts the pan, so it is not used here).
+  const html = document.documentElement, cover = Math.max(0, html.clientHeight - vv.height);
+  const open = cover > 80 && !zoomed && !!a?.closest?.(".sheet") && keepsKeyboard(a);
   // Short screens (landscape): the search box would end up under the keyboard, so lift the search sheet too.
-  const short = open && vv.height < 0.45 * document.documentElement.clientHeight;
-  document.documentElement.classList.toggle("kb-short", short);
-  // The sheet moves down with the visible area (--vvtop), so the keyboard covers layout height − visible height of it.
-  const html = document.documentElement, panel = document.querySelector("#sheetRoot .sheet:not(.tall) .panel");
-  if (panel) {
-    // Lock the height without the padding (a redraw with the keyboard up still has kb-open), so it does not grow upwards.
-    if (open && !panel.style.height) { html.classList.remove("kb-open"); panel.style.height = panel.offsetHeight + "px"; }
-    else if (!open && panel.style.height) panel.style.height = "";
-  }
-  // Never more padding than the panel can use, or a short sheet on a short screen turns mostly blank.
-  const cover = Math.max(0, html.clientHeight - vv.height), cap = panel ? Math.max(0, panel.offsetHeight - 100) : cover;
-  st.setProperty("--kbpad", (open ? Math.min(cover, cap) : 0) + "px");
+  const short = open && vv.height < 0.45 * html.clientHeight;
+  html.classList.toggle("kb-short", short);
+  const panel = document.querySelector("#sheetRoot .sheet:not(.tall) .panel");
+  if (panel && open) {
+    // Its own height is measured once, without the padding (a redraw with the keyboard up still has kb-open);
+    // a sheet shorter than the keyboard grows just enough to stay partly in view above it.
+    if (!panel.dataset.h || panel.dataset.w !== String(html.clientWidth)) {
+      html.classList.remove("kb-open"); panel.style.height = "";
+      panel.dataset.h = panel.offsetHeight; panel.dataset.w = html.clientWidth; // measured again after a rotation
+    }
+    panel.style.height = sheetHeight(+panel.dataset.h, cover, html.clientHeight) + "px";
+  } else if (panel?.dataset.h) { panel.style.height = ""; delete panel.dataset.h; delete panel.dataset.w; }
+  st.setProperty("--kbpad", (open ? cover : 0) + "px");
   html.classList.toggle("kb-open", open);
   // Only when focus moves or the keyboard changes size, so scrolling the form while typing is left alone.
-  if (open && (ev?.type === "focusin" || Math.abs(kb - lastKb) > 40)) requestAnimationFrame(() => revealField(a));
-  lastKb = kb;
+  if (open && (ev?.type === "focusin" || Math.abs(cover - lastKb) > 40)) requestAnimationFrame(() => revealField(a));
+  lastKb = open ? cover : 0;
 }
 /* Scrolls the sheet so the field being typed in sits above the keyboard. iOS's own scrolling moves the
    page, which is pinned behind a sheet, so after the ‹ › arrows or Return move to the next field it could
