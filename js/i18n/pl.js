@@ -68,7 +68,7 @@ export const pl = {
   "foods.sort.za": "Z → A",
   "foods.search": "Szukaj w moich produktach",
   "foods.nothing": "Brak wyników dla „{q}” w Moich produktach.",
-  "foods.empty": "Nie masz jeszcze zapisanych produktów. Utwórz produkt lub sfotografuj etykietę, a pojawi się tutaj.",
+  "foods.empty": "Nie masz jeszcze własnych produktów. Utwórz produkt lub sfotografuj etykietę, a pojawi się tutaj.",
 
   "goals.title": "Cele dzienne",
   "goals.kcal": "Kalorie (kcal)",

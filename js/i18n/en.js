@@ -68,7 +68,7 @@ export const en = {
   "foods.sort.za": "Z → A",
   "foods.search": "Search my foods",
   "foods.nothing": "Nothing in My foods matches “{q}”.",
-  "foods.empty": "No saved foods yet. Create a food or photograph a label and it will appear here.",
+  "foods.empty": "You haven't made any foods yet. Create a food or photograph a label and it will appear here.",
 
   "goals.title": "Daily goals",
   "goals.kcal": "Calories (kcal)",
