@@ -1,4 +1,4 @@
-import { DEFAULT_GOALS, FOOD_SORTS, meals, ownFoodIds, searchFoods, sortFoods } from "../data/foods.js";
+import { DEFAULT_GOALS, FOOD_SORTS, isOwnFood, meals, ownFoodIds, searchFoods, sortFoods } from "../data/foods.js";
 import { deviceLang, DICTS, I18N, LANGS, locale, raw, t } from "../i18n.js";
 import { AI } from "../services/ai.js";
 import { APP_VERSION } from "../services/updates.js";
@@ -69,7 +69,7 @@ export function viewFoods() {
   // The search box and Create food stick under the top bar; watchFoodsHead() slides them away while the
   // list scrolls down and brings them back on scroll up. Typing redraws only #fbody (foodsBody).
   let h = `<div class="section-title">${t("foods.title")}</div><p class="muted small">${t("foods.intro")}</p>`;
-  if (!S.foods.length) return h + `<button class="btn primary block" data-act="newFood" style="margin-bottom:12px">${t("foods.create")}</button><div class="card empty">${t("foods.empty")}</div>`;
+  if (!S.foods.some(isOwnFood)) return h + `<button class="btn primary block" data-act="newFood" style="margin-bottom:12px">${t("foods.create")}</button><div class="card empty">${t("foods.empty")}</div>`;
   h += `<div class="fhead" id="fhead">
     <input autocomplete="off" type="search" id="fq" placeholder="${t("foods.search")}" aria-label="${t("foods.search")}" value="${esc(S.foodsQ)}" autocorrect="on" spellcheck="true" enterkeyhint="search">
     <div class="frow2"><select id="fsort" aria-label="${t("foods.sortAria")}">${FOOD_SORTS.map(k => `<option value="${k}" ${S.foodsSort === k ? "selected" : ""}>${t("foods.sort." + k)}</option>`).join("")}</select>
@@ -78,10 +78,10 @@ export function viewFoods() {
 }
 
 export function foodsBody() {
-  const foods = sortFoods(searchFoods(S.foods, S.foodsQ), S.foodsSort, locale()); // the chosen order, also while searching
+  // Only products the user made; those saved from Open Food Facts stay out of this list (search and the barcode lookup still use them).
+  const foods = sortFoods(searchFoods(S.foods.filter(isOwnFood), S.foodsQ), S.foodsSort, locale()); // the chosen order, also while searching
   if (!foods.length) return `<div class="card empty">${t("foods.nothing", { q: S.foodsQ.trim() })}</div>`;
-  // Tapping a product edits it; the "+" after its calories adds it to today's diary. Every product here is the
-  // user's own, also those saved from Open Food Facts, so all carry the «own» tag.
+  // Tapping a product edits it; the "+" after its calories adds it to today's diary. All are the user's own.
   return `<div class="list">${foods.map(f => `<div class="frow"><button class="item" data-act="editFood" data-id="${esc(f.id)}"><div class="main"><div class="name"><span class="nm">${esc(f.name)}${f.brand ? ` <span class="muted small">${esc(f.brand)}</span>` : ""}</span>${ownTag()}</div>
     <div class="sub num">${dots(f)}</div></div><div class="kc num">${Math.round(f.kcal)}<span class="muted small"> ${t("unit.kcal")}</span></div></button><button class="fadd" data-act="foodAdd" data-id="${esc(f.id)}" aria-label="${t("foods.addAria", { name: f.name })}"></button></div>`).join("")}</div>`;
 }
