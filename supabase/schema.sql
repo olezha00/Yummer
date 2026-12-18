@@ -88,3 +88,15 @@ begin
     execute format('create policy "own rows: delete" on public.%I for delete to authenticated using ((select auth.uid()) = user_id)', t);
   end loop;
 end $$;
+
+-- Delete account: a signed-in person deletes their own account. The rows in entries, foods and settings
+-- go with it (on delete cascade). Only the caller's own account can be deleted (auth.uid()).
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = '' as $$
+declare uid uuid := auth.uid();
+begin
+  if uid is null then raise exception 'not signed in' using errcode = '42501'; end if;
+  delete from auth.users where id = uid;
+end $$;
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;

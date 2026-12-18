@@ -75,13 +75,22 @@ export function calendar(ym) {
   </div>`;
 }
 
-/** Profile: who is signed in, then My foods and Settings. */
+/** Profile: the account (email and type), My foods and Settings, then Sign out and Delete account. */
 export function viewProfile() {
-  const n = S.foods.filter(isOwnFood).length;
+  const n = S.foods.filter(isOwnFood).length, u = Cloud.user, a = S.acct;
   const row = (tab, label, sub) => `<button class="item prow" data-act="tab" data-tab="${tab}"><div class="main"><div class="name"><span class="nm">${label}</span></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div><span class="chev" aria-hidden="true">›</span></button>`;
-  return `<div class="section-title">${t("tab.profile")}</div>
-  ${Cloud.user ? `<p class="small muted" style="margin:0 0 12px">${t("account.signedInAs", { email: Cloud.user.email })}</p>` : ""}
-  <div class="list">${row("foods", t("tab.foods"), t("profile.foodsCount", { n }))}${row("settings", t("tab.settings"), t("profile.settingsSub"))}</div>`;
+  const info = (label, value) => `<div class="item kv"><div class="main"><div class="sub">${label}</div><div class="name">${value}</div></div></div>`;
+  let h = `<div class="section-title">${t("tab.profile")}</div>`;
+  if (u) h += `<div class="list" style="margin-bottom:14px">${info(t("account.email"), esc(u.email))}${info(t("profile.plan"), t("profile.plan." + (u.plan === "premium" ? "premium" : "free")))}</div>`;
+  h += `<div class="list">${row("foods", t("tab.foods"), t("profile.foodsCount", { n }))}${row("settings", t("tab.settings"), t("profile.settingsSub"))}</div>`;
+  if (!u) return h;
+  return h + `<div class="card stack" style="margin-top:22px">
+    <p class="small muted" style="margin:0">${t("account.signOutHint")}</p>
+    <button class="btn" data-act="${a.confirmOut ? "signOut" : "askSignOut"}">${a.confirmOut ? t("account.confirmSignOut") : t("account.signOut")}</button>
+    ${a.confirmDel ? `<p class="small" style="margin:0">${t("profile.deleteWarn")}</p>` : ""}
+    <button class="btn danger" data-act="${a.confirmDel ? "deleteAccount" : "askDeleteAccount"}">${a.confirmDel ? t("profile.confirmDelete") : t("profile.delete")}</button>
+    ${a.confirmDel ? `<button class="btn" data-act="cancelDeleteAccount">${t("account.cancel")}</button>` : ""}
+    <div class="status" id="acctStatus"></div></div>`;
 }
 
 export function viewFoods() {
@@ -178,9 +187,7 @@ export function viewAccount(onStart = false) {
       <p class="small muted" style="margin:0">${t("account.syncIntro")}</p>
       <div class="status" id="syncStatus">${esc(syncLine())}</div>
       <button class="btn" data-act="syncNow">${t("sync.now")}</button>
-      <p class="small muted" style="margin:0">${t("account.signOutHint")}</p>
-      <button class="btn danger" data-act="${a.confirmOut ? "signOut" : "askSignOut"}">${a.confirmOut ? t("account.confirmSignOut") : t("account.signOut")}</button>
-      <div class="status" id="acctStatus"></div></div>`;
+      <p class="small muted" style="margin:0">${t("profile.signOutWhere")}</p></div>`;
   }
   const up = a.mode === "signup";
   const expired = Cloud.expired && !a.notice ? `<p class="small" style="margin:0">${t("account.expired", { email: Cloud.expired.email })}</p>` : "";

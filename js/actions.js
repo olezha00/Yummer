@@ -4,7 +4,7 @@ import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
 import { AI, ITEMS_SCHEMA, estimateFood, readLabel, saveAISettings } from "./services/ai.js";
 import { Cloud, cloudErrorText } from "./services/cloud.js";
-import { link, signOut, Sync, syncNow } from "./services/sync.js";
+import { deleteAccount, link, signOut, Sync, syncNow } from "./services/sync.js";
 import { checkDigitOk, decodeBarcode, startScanner, stopScanner } from "./services/barcode.js";
 import { hasTranslation, offAutoSearch, offByBarcode, offComplete, offErrorText, offSearchLive } from "./services/off.js";
 import { S, ui } from "./state.js";
@@ -341,7 +341,7 @@ export function bindEvents() {
     if (!b) return;
     const act = b.dataset.act;
     switch (act) {
-      case "tab": S.tab = b.dataset.tab; S.foodsQ = ""; S.calMonth = null; render(); window.scrollTo(0, 0); break;
+      case "tab": S.tab = b.dataset.tab; S.foodsQ = ""; S.acct.confirmOut = S.acct.confirmDel = false; S.calMonth = null; render(); window.scrollTo(0, 0); break;
       case "day": S.date = shift(S.date, +b.dataset.d); render(); watchDay(); break;
       case "calToggle": S.calMonth = S.calMonth ? null : S.date.slice(0, 7); render(); $(".datenav .cal")?.focus(); break;
       case "calMonth": S.calMonth = shiftMonth(S.calMonth, +b.dataset.n); render(); $(`#calpop [data-act="calMonth"][data-n="${+b.dataset.n}"]`)?.focus(); break;
@@ -453,7 +453,20 @@ export function bindEvents() {
       }
       case "acctCancelRecovery": S.acct.recovery = null; render(); break;
       case "syncNow": syncNow(); break;
-      case "askSignOut": S.acct.confirmOut = true; render(); break;
+      case "askSignOut": S.acct.confirmOut = true; S.acct.confirmDel = false; render(); break;
+      case "askDeleteAccount": S.acct.confirmDel = true; S.acct.confirmOut = false; render(); break;
+      case "cancelDeleteAccount": S.acct.confirmDel = false; render(); break;
+      case "deleteAccount": {
+        S.acct.confirmDel = false; b.disabled = true; acctStatus(tText("profile.deleting"));
+        try { await deleteAccount(); }
+        catch (e) {
+          if (Cloud.user) { render(); acctStatus(cloudErrorText(e), true); break; }
+          // The account is gone but the phone could not be cleared: go to the start screen and say so.
+          S.gate = true; S.localData = true; render(); toast(tText("profile.deletedNotWiped"), true); break;
+        }
+        S.acct = { ...S.acct, sent: null, notice: null, mode: "signin", email: "" }; S.gate = true; S.localData = false; render(); window.scrollTo(0, 0); toast(tText("profile.deleted"));
+        break;
+      }
       case "signOut": {
         S.acct.confirmOut = false; b.disabled = true; acctStatus(tText("account.signingOut"));
         let r;

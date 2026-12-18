@@ -44,17 +44,17 @@ export const rowFor = (id, value) => value ? { id, data: value, deleted: false }
 export const pullFrom = last => Math.max(0, (last || 0) - OVERLAP);
 export const maxRev = (rows, from = 0) => rows.reduce((m, r) => Math.max(m, Number.isSafeInteger(+r.rev) ? +r.rev : 0), from);
 
-let running = null, again = false, timer = 0;
+let running = null, again = false, timer = 0, deleting = false; // deleting: no new sync starts while the account is being deleted
 
 /** Syncs a moment later, so a burst of changes goes up together. */
 export function syncSoon(ms = 2000) {
   clearTimeout(timer);
-  if (Cloud.user) timer = setTimeout(() => { syncNow(); }, ms);
+  if (Cloud.user && !deleting) timer = setTimeout(() => { syncNow(); }, ms);
 }
 
 /** Sends and fetches changes now. Resolves when done; errors end up in Sync.status, never thrown. */
 export function syncNow() {
-  if (!Cloud.user) return Promise.resolve();
+  if (!Cloud.user || deleting) return Promise.resolve();
   if (running) { again = true; return running; }
   clearTimeout(timer);
   running = (async () => {
@@ -175,4 +175,15 @@ export async function signOut() {
   await Local.wipe();
   set("off");
   return { ok: true, left: 0 };
+}
+
+/** Deletes the account and everything in it, in the cloud and on this phone. Unsent changes go too. */
+export async function deleteAccount() {
+  deleting = true; again = false; clearTimeout(timer);
+  try {
+    if (running) await running; // let a sync that is under way finish first, so it does not write after the delete
+    await Cloud.deleteAccount();
+    await Local.wipe();
+    set("off");
+  } finally { deleting = false; again = false; clearTimeout(timer); }
 }

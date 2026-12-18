@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountExists, Cloud, registeredBefore, cloudErrorText, errorCode, parseAuthHash, refused, sessionFrom, SUPABASE_URL } from "../js/services/cloud.js";
+import { accountExists, Cloud, planOf, registeredBefore, cloudErrorText, errorCode, parseAuthHash, refused, sessionFrom, SUPABASE_URL } from "../js/services/cloud.js";
 import { maxRev, OVERLAP, planPush, pullFrom, rowFor } from "../js/services/sync.js";
 
 const UID = "11111111-2222-3333-4444-555555555555";
@@ -31,7 +31,7 @@ test("other hashes are not auth links", () => {
 
 test("a token reply becomes a session with only the needed fields", () => {
   const s = sessionFrom({ ...tokenReply("a1"), user: { id: UID, email: "a@b.pl", role: "authenticated", app_metadata: {} } }, 1000);
-  assert.deepEqual(s, { access: "a1", refresh: "r-a1", expiresAt: 1000 + 3600 * 1000, user: { id: UID, email: "a@b.pl" } });
+  assert.deepEqual(s, { access: "a1", refresh: "r-a1", expiresAt: 1000 + 3600 * 1000, user: { id: UID, email: "a@b.pl", plan: "free" } });
   assert.equal(sessionFrom({ user: { id: UID } }), null); // sign-up with email confirmation: no session yet
   assert.equal(sessionFrom({ ...tokenReply("a"), user: { id: "<img>" } }), null);
 });
@@ -155,4 +155,43 @@ test("an address registered earlier but not confirmed is reported, not signed up
 });
 test("an email limit without an error code is still read as the email limit", () => {
   assert.equal(errorCode(429, { code: 429, msg: "Email rate limit exceeded" }), "over_email_send_rate_limit");
+});
+
+test("the account type is Premium only when the server set it in app_metadata", () => {
+  assert.equal(planOf({ app_metadata: { plan: "premium" } }), "premium");
+  assert.equal(planOf({ app_metadata: { plan: "gold" } }), "free");
+  assert.equal(planOf({ user_metadata: { plan: "premium" } }), "free"); // user_metadata can be changed by the person
+  assert.equal(planOf(undefined), "free");
+  assert.equal(sessionFrom({ ...tokenReply("a"), user: { id: UID, email: "a@b.pl", app_metadata: { plan: "premium" } } }).user.plan, "premium");
+});
+
+test("a missing delete function is reported as such", () => {
+  assert.equal(errorCode(404, { code: "PGRST202", message: "Could not find the function" }), "no_function");
+  assert.ok(cloudErrorText({ code: "no_function" }).length > 0);
+});
+
+test("deleting the account calls the RPC as the user and then forgets the session", async () => {
+  const calls = fakeCloud(() => reply(204));
+  await Cloud.setSession({ ...sessionFrom(tokenReply("a1")) });
+  await Cloud.deleteAccount();
+  assert.equal(calls[0].url, SUPABASE_URL + "/rest/v1/rpc/delete_my_account");
+  assert.equal(calls[0].method, "POST");
+  assert.equal(calls[0].headers.Authorization, "Bearer a1");
+  assert.equal(Cloud.user, null);
+});
+
+test("a failed delete keeps the person signed in", async () => {
+  fakeCloud(() => reply(500, { message: "boom" }));
+  await Cloud.setSession({ ...sessionFrom(tokenReply("a1")) });
+  await assert.rejects(Cloud.deleteAccount());
+  assert.ok(Cloud.user);
+});
+
+test("a delete whose reply was lost is asked once more", async () => {
+  let n = 0;
+  const calls = fakeCloud(() => { if (!n++) throw new Error("dropped"); return reply(204); });
+  await Cloud.setSession({ ...sessionFrom(tokenReply("a1")) });
+  await Cloud.deleteAccount();
+  assert.equal(calls.length, 2);
+  assert.equal(Cloud.user, null);
 });
