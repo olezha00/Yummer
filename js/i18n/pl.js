@@ -277,7 +277,7 @@ export const pl = {
   "account.err.timeout": "Serwer długo nie odpowiada. Spróbuj ponownie.",
   "account.err.credentials": "Nieprawidłowy e-mail lub hasło.",
   "account.err.notConfirmed": "Adres nie jest jeszcze potwierdzony. Otwórz link z wiadomości lub wyślij ją ponownie.",
-  "account.err.exists": "Konto z tym adresem już istnieje. Zaloguj się.",
+  "account.err.exists": "Konto z tym adresem jest już zarejestrowane. Zaloguj się hasłem lub dotknij Nie pamiętasz hasła?",
   "account.err.weakPassword": "Hasło jest za słabe. Użyj dłuższego, z literami i cyframi.",
   "account.err.samePassword": "Nowe hasło jest takie samo jak stare.",
   "account.err.badEmail": "Sprawdź adres e-mail.",
@@ -303,4 +303,6 @@ export const pl = {
   "app.storageBlocked": "Yummer jest otwarty w innej karcie ze starszą wersją. Zamknij ją, a ta się załaduje.",
   "welcome.text": "Dziennik żywienia: kalorie, białko, tłuszcze i węglowodany. Zaloguj się lub zarejestruj, aby korzystać z aplikacji. Dziennik jest w chmurze, więc nie zginie przy zmianie telefonu.",
   "welcome.backupHint": "Na tym telefonie jest już dziennik. Po zalogowaniu trafi do chmury. Możesz też zapisać jego kopię do pliku.",
+  "account.err.waitSeconds": "Na ten adres właśnie wysłano e-mail. Spróbuj ponownie za {n} s.",
+  "account.err.emailQuota": "Serwis pocztowy nie może teraz wysłać wiadomości: wyczerpano godzinny limit e-maili. Spróbuj później.",
 };

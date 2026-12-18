@@ -237,6 +237,8 @@ async function submitAccount(form) {
   } catch (e) {
     busyBtn(form, false);
     if (e?.code === "email_not_confirmed" && !S.acct.unconfirmed) { S.acct.unconfirmed = true; render(); }
+    // The address already has an account: switch to Sign in, with the email kept, and say why.
+    if (e?.code === "user_already_exists" && S.acct.mode === "signup") { S.acct.mode = "signin"; render(); }
     acctStatus(e?.code === "other_account" ? tText("account.err.otherAccount", { email: e.message }) : cloudErrorText(e), true);
   }
 }

@@ -277,7 +277,7 @@ export const de = {
   "account.err.timeout": "Der Server antwortet nicht. Versuch es noch einmal.",
   "account.err.credentials": "Falsche E-Mail oder falsches Passwort.",
   "account.err.notConfirmed": "Deine E-Mail ist noch nicht bestätigt. Öffne den Link in der E-Mail oder sende sie erneut.",
-  "account.err.exists": "Ein Konto mit dieser E-Mail gibt es schon. Melde dich an.",
+  "account.err.exists": "Mit dieser E-Mail ist schon ein Konto registriert. Melde dich mit deinem Passwort an oder tippe auf Passwort vergessen?",
   "account.err.weakPassword": "Das Passwort ist zu schwach. Nimm ein längeres mit Buchstaben und Ziffern.",
   "account.err.samePassword": "Das neue Passwort ist dasselbe wie das alte.",
   "account.err.badEmail": "Prüfe die E-Mail-Adresse.",
@@ -303,4 +303,6 @@ export const de = {
   "app.storageBlocked": "Yummer ist in einem anderen Tab mit einer älteren Version geöffnet. Schließe ihn, dann lädt dieser.",
   "welcome.text": "Ernährungstagebuch für Kalorien, Eiweiß, Fett und Kohlenhydrate. Melde dich an oder registriere dich, um die App zu nutzen. Dein Tagebuch liegt in der Cloud und übersteht so einen Handywechsel.",
   "welcome.backupHint": "Auf diesem Handy gibt es schon ein Tagebuch. Nach der Anmeldung wird es in die Cloud hochgeladen. Du kannst auch eine Kopie als Datei speichern.",
+  "account.err.waitSeconds": "An diese Adresse wurde gerade eine E-Mail gesendet. Versuch es in {n} s erneut.",
+  "account.err.emailQuota": "Der E-Mail-Dienst kann gerade nicht senden: das stündliche E-Mail-Limit ist erreicht. Versuch es später erneut.",
 };

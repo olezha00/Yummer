@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Cloud, cloudErrorText, errorCode, parseAuthHash, refused, sessionFrom, SUPABASE_URL } from "../js/services/cloud.js";
+import { accountExists, Cloud, cloudErrorText, errorCode, parseAuthHash, refused, sessionFrom, SUPABASE_URL } from "../js/services/cloud.js";
 import { maxRev, OVERLAP, planPush, pullFrom, rowFor } from "../js/services/sync.js";
 
 const UID = "11111111-2222-3333-4444-555555555555";
@@ -135,4 +135,14 @@ test("only a refused refresh token ends the session; a busy server does not", ()
 });
 test("a missing table is reported as missing tables", () => {
   assert.equal(errorCode(404, { code: "42P01", message: "relation does not exist" }), "no_tables");
+});
+test("sign-up for an address that already has an account is refused", async () => {
+  fakeCloud(() => reply(200, { id: UID, email: "a@b.pl", identities: [] }));
+  await assert.rejects(Cloud.signUp("a@b.pl", "secret123", "https://x/"), e => e.code === "user_already_exists");
+  assert.equal(accountExists({ identities: [{ provider: "email" }] }), false);
+  assert.equal(accountExists({ id: UID }), false); // older servers without identities: treated as new
+});
+test("mail limits are explained: wait N seconds, or the hourly quota", () => {
+  assert.match(cloudErrorText({ code: "over_email_send_rate_limit", message: "For security purposes, you can only request this after 42 seconds." }), /42/);
+  assert.notEqual(cloudErrorText({ code: "over_email_send_rate_limit", message: "email rate limit exceeded" }), cloudErrorText({ code: "over_request_rate_limit" }));
 });

@@ -277,7 +277,7 @@ export const en = {
   "account.err.timeout": "The server is taking too long. Try again.",
   "account.err.credentials": "Wrong email or password.",
   "account.err.notConfirmed": "Your email is not confirmed yet. Open the link in the email, or send it again.",
-  "account.err.exists": "An account with this email already exists. Sign in.",
+  "account.err.exists": "An account with this email is already registered. Sign in with your password, or tap Forgot password?",
   "account.err.weakPassword": "The password is too weak. Use a longer one with letters and digits.",
   "account.err.samePassword": "The new password is the same as the old one.",
   "account.err.badEmail": "Check the email address.",
@@ -303,4 +303,6 @@ export const en = {
   "app.storageBlocked": "Yummer is open in another tab with an older version. Close it and this one will load.",
   "welcome.text": "A food diary for calories, protein, fat and carbs. Sign in or sign up to use the app. Your diary is kept in the cloud, so it survives a new phone.",
   "welcome.backupHint": "This phone already has a diary. It goes up to the cloud when you sign in. You can also save a copy to a file.",
+  "account.err.waitSeconds": "An email was just sent to this address. You can try again in {n} s.",
+  "account.err.emailQuota": "The email service cannot send right now: the hourly email limit is used up. Try again later.",
 };

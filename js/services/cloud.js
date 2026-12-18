@@ -42,6 +42,11 @@ export function cloudErrorText(e) {
   if (c === "weak_password") return tText("account.err.weakPassword");
   if (c === "same_password") return tText("account.err.samePassword");
   if (c === "validation_failed" || c === "email_address_invalid") return tText("account.err.badEmail");
+  // "you can only request this after 42 seconds": one letter per address per minute.
+  const wait = /after (\d+) seconds?/i.exec(e?.message || "");
+  if (wait) return tText("account.err.waitSeconds", { n: wait[1] });
+  // The project's mail quota: Supabase's built-in mail service sends only a few letters per hour for the whole project.
+  if (c === "over_email_send_rate_limit") return tText("account.err.emailQuota");
   if (/rate_limit/.test(c)) return tText("account.err.rateLimit");
   if (c === "no_tables") return tText("sync.err.noTables");
   if (c === "forbidden") return tText("sync.err.forbidden");
@@ -73,6 +78,9 @@ export function sessionFrom(j, now = Date.now()) {
 
 /** True when the Auth server says the refresh token is no good (not when it is only busy). */
 export const refused = e => [400, 401, 403].includes(e?.status) && !/rate_limit/.test(e?.code || "");
+
+/** True when a sign-up reply is Supabase's stand-in for an address that already has a confirmed account. */
+export const accountExists = j => !!(j && typeof j === "object" && Array.isArray(j.identities) && j.identities.length === 0);
 
 export const Cloud = {
   session: null,
@@ -117,8 +125,11 @@ export const Cloud = {
   async signUp(email, password, redirectTo) {
     const j = await this.call("/auth/v1/signup?redirect_to=" + encodeURIComponent(redirectTo), { method: "POST", body: { email, password } });
     const s = sessionFrom(j);
-    if (s) await this.setSession(s);
-    return { confirm: !s };
+    if (s) { await this.setSession(s); return { confirm: false }; }
+    // With "Confirm email" on, Supabase does not say an address is taken (so outsiders cannot probe for accounts):
+    // it answers with a stand-in user that has no identities, and sends no letter. That means the account exists.
+    if (accountExists(j)) throw cloudError("user_already_exists");
+    return { confirm: true };
   },
   async signIn(email, password) {
     const s = sessionFrom(await this.call("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password } }));
