@@ -55,3 +55,22 @@ test("unreadable label values stay empty instead of becoming 0", () => {
   assert.equal(r.carbs, 0);
   assert.equal(r.serving, null);
 });
+
+test("recent foods: the last same meal first, then the latest meal, then the rest", async () => {
+  const { orderRecent } = await import("../js/data/store.js");
+  const e = (name, date, meal) => ({ name, date, meal, per100: { kcal: 1 } });
+  // newest first
+  const list = [
+    e("Tea", "2026-12-18", "breakfast"), e("Oats", "2026-12-18", "breakfast"),
+    e("Apple", "2026-12-17", "snack"),
+    e("Soup", "2026-12-17", "lunch"), e("Bread", "2026-12-17", "lunch"),
+    e("Rice", "2026-12-16", "lunch"), e("Tea", "2026-12-16", "dinner"),
+  ];
+  const names = (m, n) => orderRecent(list, m, n).map(x => x.name);
+  assert.deepEqual(names("lunch"), ["Soup", "Bread", "Tea", "Oats", "Apple", "Rice"]);
+  assert.deepEqual(names("breakfast"), ["Tea", "Oats", "Apple", "Soup", "Bread", "Rice"]);
+  assert.deepEqual(orderRecent(list, "dinner", 3).map(x => x.name), ["Tea", "Oats", "Apple"]);
+  // the two meals are shown whole even past the limit
+  assert.deepEqual(names("lunch", 2), ["Soup", "Bread", "Tea", "Oats"]);
+  assert.deepEqual(orderRecent([], "lunch"), []);
+});

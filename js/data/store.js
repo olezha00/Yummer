@@ -172,15 +172,12 @@ export const Data = {
   /** Puts back an entry exactly as it was (Undo after a delete). */
   async restoreEntry(e) { await IDB.commit([{ store: "entries", value: e }]); await watchDay(); },
   async deleteEntry(id) { await IDB.commit([{ store: "entries", del: id }]); await watchDay(); },
-  async recent() {
-    // Newest first via the createdAt index; stops after 12 distinct foods instead of loading the whole diary.
-    const seen = new Set(), out = [];
-    await IDB.scanDesc("entries", "createdAt", e => {
-      const k = norm(e.name);
-      if (e.per100 && !seen.has(k)) { seen.add(k); out.push(e); }
-      return out.length < 12;
-    });
-    return out;
+  /** Recent foods for the add sheet: the last time this meal was eaten first, then the latest meal, then other recent foods. */
+  async recent(meal) {
+    // Newest first via the createdAt index; reads a bounded slice of the diary instead of all of it.
+    const list = [];
+    await IDB.scanDesc("entries", "createdAt", e => { if (e.per100) list.push(e); return list.length < RECENT_SCAN; });
+    return orderRecent(list, meal);
   },
   async exportAll() {
     return { app: "yummer", version: 1, exportedAt: new Date().toISOString(), goals: await IDB.get("kv", "goals") || null, foods: await IDB.all("foods"), entries: await IDB.all("entries") };
@@ -196,6 +193,24 @@ export const Data = {
     return { foods: foods.length, entries: entries.length, skipped: d.foods.length + d.entries.length - foods.length - entries.length };
   },
 };
+
+const RECENT_SCAN = 300;
+/**
+ * Orders recent diary entries (newest first) for the add sheet, one per food:
+ * the foods of the last `meal` (same date and meal), then those of the latest meal of any kind,
+ * then other recent foods until there are `limit`. Both meals are always shown whole.
+ */
+export function orderRecent(entries, meal, limit = 12) {
+  const occ = e => e.date + "|" + e.meal;
+  const latest = entries[0] ? occ(entries[0]) : null;
+  const same = entries.find(e => e.meal === meal);
+  const groups = [same ? occ(same) : null, latest].filter(Boolean);
+  const seen = new Set(), out = [];
+  const take = e => { const k = norm(e.name); if (!seen.has(k)) { seen.add(k); out.push(e); } };
+  for (const g of groups) for (const e of entries) if (occ(e) === g) take(e);
+  for (const e of entries) { if (out.length >= limit) break; take(e); }
+  return out;
+}
 
 /* ---------- Backup validation: only well-formed records are stored ---------- */
 const num = (v, max = 100000) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= max ? Math.round(n * 10) / 10 : null; };

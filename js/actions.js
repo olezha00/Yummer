@@ -134,6 +134,11 @@ export async function runOffSearch(translate = false) {
   sheet.offBusy = false; renderSheet();
 }
 /** Stops a waiting or running Open Food Facts search: the sheet was closed. */
+/** Fills the search sheet's recent list for its meal; a reply for a meal no longer chosen is dropped. */
+function loadRecent() {
+  const meal = ui.sheet?.meal;
+  Data.recent(meal).then(r => { if (ui.sheet && ui.sheet.step === "search" && ui.sheet.meal === meal) { ui.sheet.recent = r; renderSheet(); } });
+}
 export function cancelOffSearch() { clearTimeout(offTimer); offSeq++; offCtl?.abort(); offCtl = null; }
 
 
@@ -349,25 +354,26 @@ export function bindEvents() {
       case "calToday": { const td = today(); S.calMonth = td.slice(0, 7); const moved = S.date !== td; S.date = td; render(); if (moved) watchDay(); $(".calpop .sel")?.focus(); break; } // stays open on this month
       case "calDay": { const k = pickedDate(b.dataset.k); S.calMonth = null; if (k && k !== S.date) { S.date = k; render(); watchDay(); } else render(); break; }
       case "close": cancelOffSearch(); closeSheet(); break;
-      case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
+      case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); loadRecent(); break;
       case "plus": { // the bar's "+": add to the Diary's day, in the meal that fits the time of day (it can be changed)
         if (S.mode !== "ready") break; // nothing to add to while the diary loads or storage failed
         if (S.tab !== "diary") { S.tab = "diary"; S.foodsQ = ""; S.calMonth = null; render(); window.scrollTo(0, 0); }
         openSheet({ step: "search", meal: mealForHour(new Date().getHours()), q: "", recent: [], pickMeal: true });
-        Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
+        loadRecent(); break;
       }
       case "pickMeal": { // a meal chip in the search sheet: only the title and the chips change, the search box keeps its text and keyboard
         if (!ui.sheet || !MEAL_KEYS.includes(b.dataset.meal)) break;
         ui.sheet.meal = b.dataset.meal;
         const st = $("#stitle"); if (st) st.textContent = tText("search.add", { meal: mealLabel(ui.sheet.meal) });
         for (const c of document.querySelectorAll('[data-act="pickMeal"]')) c.setAttribute("aria-pressed", String(c === b));
+        loadRecent(); // the recent list follows the meal
         break;
       }
       case "back": {
         const bt = ui.sheet.backTo;
         if (bt?.close) { closeSheet(); break; } // opened from My foods' "+"
         if (bt) { openSheet(bt); break; }
-        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [], pickMeal: ui.sheet.pickMeal }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); renderSheet(); break;
+        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [], pickMeal: ui.sheet.pickMeal }); loadRecent(); scheduleOffSearch(); renderSheet(); break;
       }
       case "pick": {
         const src = b.dataset.src, id = b.dataset.id;
