@@ -21,7 +21,8 @@ async function init(authLink) {
     if (ai) { AI.provider = ai.provider || "gemini"; AI.keys = { ...AI.keys, ...(ai.keys || {}) }; AI.geminiModel = ai.geminiModel || AI.geminiModel; }
     S.acctBannerOff = !!(await IDB.get("kv", "acctBannerOff"));
     await Cloud.load();
-    S.gate = !Cloud.user; // not signed in: the app opens on the sign-in / sign-up screen
+    // Not signed in: the app opens on the sign-in / sign-up screen, until the person signs in or chooses to go on without an account.
+    S.gate = !Cloud.user && !(await IDB.get("kv", "gateSkipped"));
     S.mode = "ready";
     S.foods = await IDB.all("foods");
     await watchDay();
@@ -35,7 +36,8 @@ async function init(authLink) {
     S.mode = "error"; S.error = tText("app.storageError", { msg: e && e.message || e }); render();
   }
   // Reload into a new version only when no bottom sheet (search, food form…) is open.
-  watchForUpdates({ canReload: () => !ui.sheet });
+  // Nor on the start screen, where an email and password may be half typed (it reloads when the app goes to the background).
+  watchForUpdates({ canReload: () => !ui.sheet && !S.gate });
 }
 
 
