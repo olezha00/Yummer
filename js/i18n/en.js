@@ -273,8 +273,6 @@ export const en = {
   "account.passChanged": "Password changed. Sign in with the new password.",
   "account.cancel": "Cancel",
   "account.resetSent": "If an account {email} exists, an email with a link to set a new password is on its way.",
-  "account.bannerText": "Sign in to keep your diary in the cloud.",
-  "account.bannerGo": "Sign in",
   "account.err.network": "Cannot reach the server. Check your connection.",
   "account.err.timeout": "The server is taking too long. Try again.",
   "account.err.credentials": "Wrong email or password.",
@@ -303,7 +301,6 @@ export const en = {
   "sync.skipped": "Could not read {n} records from the cloud.",
   "account.err.notSynced": "Could not confirm that everything is saved in the cloud, so you stay signed in and nothing is lost. Check your connection and try again.",
   "app.storageBlocked": "Yummer is open in another tab with an older version. Close it and this one will load.",
-  "welcome.text": "A food diary for calories, protein, fat and carbs. Sign in or sign up to keep your diary in the cloud.",
-  "welcome.skip": "Continue without an account",
-  "welcome.skipHint": "Without an account the diary stays on this phone only. You can sign in later in Settings.",
+  "welcome.text": "A food diary for calories, protein, fat and carbs. Sign in or sign up to use the app. Your diary is kept in the cloud, so it survives a new phone.",
+  "welcome.backupHint": "This phone already has a diary. It goes up to the cloud when you sign in. You can also save a copy to a file.",
 };
