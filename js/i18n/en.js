@@ -44,7 +44,7 @@ export const en = {
   "profile.plan.premium": "Premium",
   "profile.delete": "Delete account",
   "profile.confirmDelete": "Tap again to delete for good",
-  "profile.deleteWarn": "Your account and the whole diary will be deleted from the cloud and from this phone. They cannot be brought back. If you want a copy, save a backup below first.",
+  "profile.deleteWarn": "Your account and the whole diary will be deleted from the cloud and from this phone. They cannot be brought back. If you want a copy, save a backup above first.",
   "profile.deleting": "Deleting the account…",
   "profile.deleted": "Account deleted.",
   "profile.deletedNotWiped": "The account is deleted, but the diary could not be cleared from this phone. You can remove it in Safari's settings for this site.",

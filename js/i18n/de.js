@@ -44,7 +44,7 @@ export const de = {
   "profile.plan.premium": "Premium",
   "profile.delete": "Konto löschen",
   "profile.confirmDelete": "Noch einmal tippen, um endgültig zu löschen",
-  "profile.deleteWarn": "Dein Konto und das ganze Tagebuch werden aus der Cloud und von diesem Telefon gelöscht. Sie lassen sich nicht wiederherstellen. Wenn du eine Kopie willst, speichere zuerst unten eine Sicherung.",
+  "profile.deleteWarn": "Dein Konto und das ganze Tagebuch werden aus der Cloud und von diesem Telefon gelöscht. Sie lassen sich nicht wiederherstellen. Wenn du eine Kopie willst, speichere zuerst oben eine Sicherung.",
   "profile.deleting": "Konto wird gelöscht…",
   "profile.deleted": "Konto gelöscht.",
   "profile.deletedNotWiped": "Das Konto ist gelöscht, aber das Tagebuch auf diesem Telefon ließ sich nicht entfernen. Du kannst es in den Safari-Einstellungen für diese Seite löschen.",

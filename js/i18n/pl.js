@@ -44,7 +44,7 @@ export const pl = {
   "profile.plan.premium": "Premium",
   "profile.delete": "Usuń konto",
   "profile.confirmDelete": "Dotknij jeszcze raz, aby usunąć na zawsze",
-  "profile.deleteWarn": "Konto i cały dziennik zostaną usunięte z chmury i z tego telefonu. Nie da się ich przywrócić. Jeśli chcesz mieć kopię, najpierw zapisz kopię zapasową poniżej.",
+  "profile.deleteWarn": "Konto i cały dziennik zostaną usunięte z chmury i z tego telefonu. Nie da się ich przywrócić. Jeśli chcesz mieć kopię, najpierw zapisz kopię zapasową powyżej.",
   "profile.deleting": "Usuwamy konto…",
   "profile.deleted": "Konto usunięte.",
   "profile.deletedNotWiped": "Konto zostało usunięte, ale nie udało się wyczyścić dziennika na tym telefonie. Możesz go usunąć w ustawieniach Safari dla tej strony.",

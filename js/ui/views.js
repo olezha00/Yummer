@@ -179,11 +179,6 @@ export function viewAccount(onStart = false) {
       <p class="small muted" style="margin:0">${t("account.syncIntro")}</p>
       <div class="status" id="syncStatus">${esc(syncLine())}</div>
       <button class="btn" data-act="syncNow">${t("sync.now")}</button>
-      <p class="small muted" style="margin:0">${t("account.signOutHint")}</p>
-      <button class="btn" data-act="${a.confirmOut ? "signOut" : "askSignOut"}">${a.confirmOut ? t("account.confirmSignOut") : t("account.signOut")}</button>
-      ${a.confirmDel ? `<p class="small" style="margin:0">${t("profile.deleteWarn")}</p>` : ""}
-      <button class="btn danger" data-act="${a.confirmDel ? "deleteAccount" : "askDeleteAccount"}">${a.confirmDel ? t("profile.confirmDelete") : t("profile.delete")}</button>
-      ${a.confirmDel ? `<button class="btn" data-act="cancelDeleteAccount">${t("account.cancel")}</button>` : ""}
       <div class="status" id="acctStatus"></div></div>`;
   }
   const up = a.mode === "signup";
@@ -248,8 +243,20 @@ export function viewSettings() {
     <div class="grid2"><button class="btn" data-act="export">${t("backup.export")}</button><button class="btn" data-act="import">${t("backup.import")}</button></div>
     <div class="status" id="bkStatus"></div>
   </div>
+  ${Cloud.user && !S.acct.recovery ? viewLeave() : ""}
   <p class="small muted" style="margin-top:18px">${offCredit()}</p>
   <p class="small muted" style="margin-top:4px">Yummer ${esc(APP_VERSION.replace("yummer-", ""))}</p>`;
+}
+/** Bottom of Settings: Sign out and Delete account, each with a second tap to confirm. */
+function viewLeave() {
+  const a = S.acct;
+  return `<div class="card stack" style="margin-top:22px">
+    <p class="small muted" style="margin:0">${t("account.signOutHint")}</p>
+    <button class="btn" data-act="${a.confirmOut ? "signOut" : "askSignOut"}">${a.confirmOut ? t("account.confirmSignOut") : t("account.signOut")}</button>
+    ${a.confirmDel ? `<p class="small" style="margin:0">${t("profile.deleteWarn")}</p>` : ""}
+    <button class="btn danger" data-act="${a.confirmDel ? "deleteAccount" : "askDeleteAccount"}">${a.confirmDel ? t("profile.confirmDelete") : t("profile.delete")}</button>
+    ${a.confirmDel ? `<button class="btn" data-act="cancelDeleteAccount">${t("account.cancel")}</button>` : ""}
+    <div class="status" id="leaveStatus"></div></div>`;
 }
 export const offCredit = () => t("common.offData", { link: raw('<a href="https://world.openfoodfacts.org" target="_blank" rel="noopener" style="color:inherit">Open Food Facts</a>') });
 export function viewLanguage() {
