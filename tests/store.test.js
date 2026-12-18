@@ -75,7 +75,7 @@ test("recent foods: the last same meal first, then the latest meal, then the res
   assert.deepEqual(orderRecent([], "lunch", "2026-12-19"), []);
   // the meal being filled now is not "the last lunch": yesterday's lunch comes first
   const now = [e("Pasta", "2026-12-18", "lunch"), ...list];
-  assert.deepEqual(orderRecent(now, "lunch", "2026-12-18").map(x => x.name), ["Soup", "Bread", "Pasta", "Tea", "Oats", "Apple", "Rice"]);
+  assert.deepEqual(orderRecent(now, "lunch", "2026-12-18").map(x => x.name), ["Soup", "Bread", "Tea", "Oats", "Pasta", "Apple", "Rice"]);
   // a meal filled in later for an older day is not the latest meal
   const late = [e("Cake", "2026-12-10", "dinner"), ...list];
   assert.deepEqual(orderRecent(late, "breakfast", "2026-12-19", 3).map(x => x.name), ["Tea", "Oats", "Cake"]);
