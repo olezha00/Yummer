@@ -118,6 +118,8 @@ nav.tabs .nb[aria-current="page"]::after { content: ""; position: absolute; bott
 nav.tabs .plus { width: 52px; height: 44px; margin-block: 4px; border-radius: 22px; background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 10px rgb(0 0 0 / .18); }
 nav.tabs .plus svg { width: 26px; height: 26px; stroke-width: 2.4; }
 .backlink { border: 0; background: none; padding: 6px 0; font: inherit; font-weight: 600; font-size: 16px; color: var(--accent); cursor: pointer; }
+.item.kv { cursor: default; }
+.item.kv .name { white-space: normal; overflow-wrap: anywhere; }
 .prow .chev { font-size: 22px; line-height: 1; color: var(--muted); }
 .seg.meals { margin-bottom: 10px; }
 .seg.meals button { padding-inline: 2px; font-size: 12.5px; }

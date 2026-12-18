@@ -27,6 +27,7 @@ export function errorCode(status, body) {
   if (/password should be|weak password/i.test(msg)) return "weak_password";
   if (/email rate limit|after \d+ seconds?/i.test(msg)) return "over_email_send_rate_limit";
   if (status === 429) return "over_request_rate_limit";
+  if (typeof code === "string" && code === "PGRST202") return "no_function";
   if (typeof code === "string" && /^(PGRST20[05]|42P01)$/.test(code)) return "no_tables";
   if (typeof code === "string" && code === "42501") return "forbidden";
   return "http_" + status;
@@ -51,6 +52,7 @@ export function cloudErrorText(e) {
   if (c === "over_email_send_rate_limit") return tText("account.err.emailQuota");
   if (/rate_limit/.test(c)) return tText("account.err.rateLimit");
   if (c === "no_tables") return tText("sync.err.noTables");
+  if (c === "no_function") return tText("profile.err.noDelete");
   if (c === "forbidden") return tText("sync.err.forbidden");
   if (c === "session_expired") return tText("account.err.expired");
   return tText("account.err.other", { msg: String(e?.message || c).slice(0, 160) });
@@ -70,12 +72,15 @@ export function parseAuthHash(hash) {
   return { token, type: p.get("type") || "" };
 }
 
+/** The account type: "premium" only when the server set app_metadata.plan (people cannot change app_metadata themselves). */
+export const planOf = user => user?.app_metadata?.plan === "premium" ? "premium" : "free";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Keeps only the fields the app needs from an Auth token reply. null when it is not a usable session. */
 export function sessionFrom(j, now = Date.now()) {
   if (!j || typeof j.access_token !== "string" || typeof j.refresh_token !== "string" || !j.user || !UUID.test(j.user.id || "")) return null;
   const expiresAt = Number.isFinite(+j.expires_at) && +j.expires_at > 0 ? +j.expires_at * 1000 : now + (Number.isFinite(+j.expires_in) ? +j.expires_in : 3600) * 1000;
-  return { access: j.access_token, refresh: j.refresh_token, expiresAt, user: { id: j.user.id, email: typeof j.user.email === "string" ? j.user.email.slice(0, 254) : "" } };
+  return { access: j.access_token, refresh: j.refresh_token, expiresAt, user: { id: j.user.id, email: typeof j.user.email === "string" ? j.user.email.slice(0, 254) : "", plan: planOf(j.user) } };
 }
 
 /** True when the Auth server says the refresh token is no good (not when it is only busy). */
@@ -170,6 +175,12 @@ export const Cloud = {
     const s = this.session;
     await this.setSession(null);
     if (s) await this.call("/auth/v1/logout?scope=local", { method: "POST", token: s.access }).catch(() => {});
+  },
+
+  /** Deletes the account on the server (supabase/schema.sql: delete_my_account), with all its rows, then forgets the session. */
+  async deleteAccount() {
+    await this.rest("rpc/delete_my_account", { method: "POST", body: {} });
+    await this.setSession(null);
   },
 
   /** A valid access token, refreshed first when it ends within a minute. One refresh at a time. */

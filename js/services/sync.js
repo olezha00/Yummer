@@ -176,3 +176,12 @@ export async function signOut() {
   set("off");
   return { ok: true, left: 0 };
 }
+
+/** Deletes the account and everything in it, in the cloud and on this phone. Unsent changes go too. */
+export async function deleteAccount() {
+  clearTimeout(timer);
+  if (running) await running; // let a sync that is under way finish first, so it does not write after the delete
+  await Cloud.deleteAccount();
+  await Local.wipe();
+  set("off");
+}
