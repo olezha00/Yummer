@@ -48,7 +48,7 @@ tests/                unit tests for the pure helpers (node --test)
 
 ## Data and privacy
 - Your diary lives on the device (IndexedDB) and works offline. Use Settings → "Сохранить копию" to back it up.
-- With an account (Settings → Account) the diary is also copied to Supabase (EU). Each row carries its owner's id, and Row Level Security lets only that signed-in owner read or change it; without signing in nothing can be read. The first sign-in uploads what is already on the phone; signing out removes the diary from the phone only after the server has all of it.
+- The app needs an account: without a session it opens on the sign-in / sign-up screen. The diary is copied to Supabase (EU). Each row carries its owner's id, and Row Level Security lets only that signed-in owner read or change it; without signing in nothing can be read. The first sign-in uploads what is already on the phone; signing out removes the diary from the phone only after the server has all of it.
 - The Supabase key in `js/services/cloud.js` is the publishable key: it is meant to be in the page. The service_role key must never be added here.
 
 ## Setting up Supabase (once)

@@ -273,8 +273,6 @@ export const de = {
   "account.passChanged": "Passwort geändert. Melde dich mit dem neuen Passwort an.",
   "account.cancel": "Abbrechen",
   "account.resetSent": "Falls das Konto {email} existiert, ist eine E-Mail mit einem Link für ein neues Passwort unterwegs.",
-  "account.bannerText": "Melde dich an, um dein Tagebuch in der Cloud zu sichern.",
-  "account.bannerGo": "Anmelden",
   "account.err.network": "Server nicht erreichbar. Prüfe die Internetverbindung.",
   "account.err.timeout": "Der Server antwortet nicht. Versuch es noch einmal.",
   "account.err.credentials": "Falsche E-Mail oder falsches Passwort.",
@@ -303,7 +301,5 @@ export const de = {
   "sync.skipped": "{n} Einträge aus der Cloud konnten nicht gelesen werden.",
   "account.err.notSynced": "Es ließ sich nicht bestätigen, dass alles in der Cloud ist, daher bleibst du angemeldet und nichts geht verloren. Prüfe die Verbindung und versuch es erneut.",
   "app.storageBlocked": "Yummer ist in einem anderen Tab mit einer älteren Version geöffnet. Schließe ihn, dann lädt dieser.",
-  "welcome.text": "Ernährungstagebuch für Kalorien, Eiweiß, Fett und Kohlenhydrate. Melde dich an oder registriere dich, damit dein Tagebuch in der Cloud liegt.",
-  "welcome.skip": "Ohne Konto fortfahren",
-  "welcome.skipHint": "Ohne Konto bleibt das Tagebuch nur auf diesem Handy. Anmelden kannst du dich später in den Einstellungen.",
+  "welcome.text": "Ernährungstagebuch für Kalorien, Eiweiß, Fett und Kohlenhydrate. Melde dich an oder registriere dich, um die App zu nutzen. Dein Tagebuch liegt in der Cloud und übersteht so einen Handywechsel.",
 };

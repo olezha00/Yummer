@@ -38,7 +38,6 @@ export function viewDiary() {
   let h = "";
   if (S.mode === "error") return `<div class="banner warn">${esc(S.error)}</div>`;
   if (!S.goalsSet && S.mode !== "loading") h += `<div class="banner">${t("diary.defaultGoals", { kcal: DEFAULT_GOALS.kcal })} <button class="btn" data-act="tab" data-tab="settings" style="padding:4px 10px;margin-left:4px">${t("diary.setGoals")}</button></div>`;
-  if (!Cloud.user && !S.acctBannerOff && S.mode !== "loading") h += `<div class="banner acct">${t("account.bannerText")} <button class="btn" data-act="tab" data-tab="settings" style="padding:4px 10px;margin-left:4px">${t("account.bannerGo")}</button><button class="bx" data-act="acctBannerOff" aria-label="${t("common.close")}">✕</button></div>`;
   h += `<section class="summary">${dial(tot, g)}<div class="macros">
       ${macroBar(t("macro.protein"), "protein", tot, g, "--protein")}${macroBar(t("macro.fat"), "fat", tot, g, "--fat")}${macroBar(t("macro.carbs"), "carbs", tot, g, "--carbs")}</div>
       <div class="kcalline num"><span>${t("diary.eaten", { n: raw(`<b>${Math.round(tot.kcal)}</b>`) })}</span><span>${t("diary.goal", { n: raw(`<b>${g.kcal}</b>`) })}</span></div></section>`;
@@ -192,11 +191,9 @@ export function viewAccount(onStart = false) {
   </form>`;
 }
 
-/** The start screen while nobody is signed in: sign in or sign up, or go on without an account. */
+/** The start screen while nobody is signed in: sign in or sign up (the app is for signed-in people only). */
 export function viewWelcome() {
-  return `<p class="muted" style="margin:0 0 14px">${t("welcome.text")}</p>${viewAccount(true)}
-  <button class="btn block" data-act="gateSkip" style="margin-top:14px">${t("welcome.skip")}</button>
-  <p class="small muted" style="margin-top:6px">${t("welcome.skipHint")}</p>`;
+  return `<p class="muted" style="margin:0 0 14px">${t("welcome.text")}</p>${viewAccount(true)}`;
 }
 
 export function viewSettings() {

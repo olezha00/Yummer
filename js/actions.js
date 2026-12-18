@@ -430,12 +430,7 @@ export function bindEvents() {
         try { await Cloud.recover(email, appURL()); acctStatus(tText("account.resetSent", { email })); } catch (e) { acctStatus(cloudErrorText(e), true); }
         break;
       }
-      case "gateSkip": // use the app on this device only; the start screen does not come back until a sign-out
-        S.gate = false; S.tab = "diary"; render(); window.scrollTo(0, 0);
-        try { await IDB.put("kv", true, "gateSkipped"); } catch {}
-        break;
       case "acctCancelRecovery": S.acct.recovery = null; render(); break;
-      case "acctBannerOff": S.acctBannerOff = true; render(); try { await IDB.put("kv", true, "acctBannerOff"); } catch {} break;
       case "syncNow": syncNow(); break;
       case "askSignOut": S.acct.confirmOut = true; render(); break;
       case "signOut": {
@@ -444,7 +439,6 @@ export function bindEvents() {
         try { r = await signOut(); } catch (e) { b.disabled = false; acctStatus(cloudErrorText(e), true); break; }
         if (!r.ok) { render(); acctStatus(r.left ? tText("account.err.unsent", { n: r.left }) : tText("account.err.notSynced"), true); break; }
         S.acct = { ...S.acct, sent: null, notice: null, mode: "signin" }; S.gate = true; render(); window.scrollTo(0, 0); toast(tText("account.signedOut"));
-        try { await IDB.del("kv", "gateSkipped"); } catch {}
         break;
       }
       case "export": doExport(); break;

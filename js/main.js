@@ -7,6 +7,7 @@ import { Cloud, parseAuthHash } from "./services/cloud.js";
 import { Sync, syncNow, syncSoon } from "./services/sync.js";
 import { watchForUpdates } from "./services/updates.js";
 import { onChange, S, ui } from "./state.js";
+import { closeSheet } from "./ui/sheet.js";
 import { render } from "./ui/views.js";
 
 /* Yummer entry point: open storage, load settings, wire events, render. */
@@ -19,17 +20,18 @@ async function init(authLink) {
     const fs = await IDB.get("kv", "foodsSort"); if (FOOD_SORTS.includes(fs)) S.foodsSort = fs;
     const ai = await IDB.get("kv", "ai");
     if (ai) { AI.provider = ai.provider || "gemini"; AI.keys = { ...AI.keys, ...(ai.keys || {}) }; AI.geminiModel = ai.geminiModel || AI.geminiModel; }
-    S.acctBannerOff = !!(await IDB.get("kv", "acctBannerOff"));
     await Cloud.load();
-    // Not signed in: the app opens on the sign-in / sign-up screen, until the person signs in or chooses to go on without an account.
-    S.gate = !Cloud.user && !(await IDB.get("kv", "gateSkipped"));
+    // Only a signed-in person uses the app: without a session it opens on the sign-in / sign-up screen.
+    // A diary already on the phone stays there and goes up to the cloud at the first sign-in.
+    S.gate = !Cloud.user;
     S.mode = "ready";
     S.foods = await IDB.all("foods");
     await watchDay();
     // Cloud sync: after each local change, and now (when signed in). Status changes repaint only the sync line.
     hooks.localWrite = () => syncSoon();
     Sync.onChange = paintSync;
-    Cloud.onChange = () => { if (!Cloud.user) render(); }; // a session that expired shows the sign-in form again
+    // A session that ended (refused refresh) brings back the start screen.
+    Cloud.onChange = () => { if (!Cloud.user && !S.gate) { S.gate = true; if (ui.sheet) closeSheet(); render(); } };
     if (authLink) await handleAuthLink(authLink);
     if (Cloud.user) syncNow();
   } catch (e) {
