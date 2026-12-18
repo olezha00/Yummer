@@ -144,9 +144,9 @@ export function syncLine() {
 }
 
 /** Settings → Account: sign in or create an account; when signed in, the sync state and Sign out. */
-export function viewAccount() {
+export function viewAccount(onStart = false) {
   const a = S.acct, u = Cloud.user;
-  let h = `<div class="section-title">${t("account.title")}</div>`;
+  let h = onStart ? "" : `<div class="section-title">${t("account.title")}</div>`; // the start screen has its own intro
   if (a.notice) h += `<div class="banner${a.notice.err ? " warn" : ""}">${esc(a.notice.text)}</div>`;
   if (a.recovery) {
     return h + `<form class="card stack" id="newPassForm">
@@ -177,7 +177,7 @@ export function viewAccount() {
       <div class="status" id="acctStatus"></div></div>`;
   }
   return h + `<form class="card stack" id="accountForm">
-    <p class="small muted" style="margin:0">${t("account.intro")}</p>${expired}
+    ${onStart ? "" : `<p class="small muted" style="margin:0">${t("account.intro")}</p>`}${expired}
     <div class="seg" role="group" aria-label="${t("account.title")}">
       <button type="button" data-act="acctMode" data-m="signin" aria-pressed="${!up}">${t("account.signIn")}</button>
       <button type="button" data-act="acctMode" data-m="signup" aria-pressed="${up}">${t("account.signUp")}</button>
@@ -190,6 +190,13 @@ export function viewAccount() {
     ${a.unconfirmed ? `<button class="btn" type="button" data-act="acctResend">${t("account.resend")}</button>` : ""}
     <div class="status" id="acctStatus"></div>
   </form>`;
+}
+
+/** The start screen while nobody is signed in: sign in or sign up, or go on without an account. */
+export function viewWelcome() {
+  return `<p class="muted" style="margin:0 0 14px">${t("welcome.text")}</p>${viewAccount(true)}
+  <button class="btn block" data-act="gateSkip" style="margin-top:14px">${t("welcome.skip")}</button>
+  <p class="small muted" style="margin-top:6px">${t("welcome.skipHint")}</p>`;
 }
 
 export function viewSettings() {
@@ -251,13 +258,13 @@ export function render() {
   const fq = active === "fq" && S.tab === "foods" && S.mode !== "loading" && S.foods.length ? document.getElementById("fq") : null;
   const fbody = fq && fq.value === S.foodsQ ? document.getElementById("fbody") : null; // a cleared search redraws all
   if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); renderTabs(); return; }
-  const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" ? `<div class="datenav">
+  const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" && !S.gate ? `<div class="datenav">
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}${dateSub(S.date) ? ` <small>${esc(dateSub(S.date))}</small>` : ""}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
     <button class="cal" data-act="calToggle" aria-label="${t("day.pick")}" aria-expanded="${!!S.calMonth}"${S.calMonth ? ' aria-controls="calpop"' : ""}>${CAL}</button></div>${S.calMonth ? calendar(S.calMonth) : ""}` : ""}</header>`;
-  const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
+  const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.gate && S.mode !== "error" ? viewWelcome() : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
   app.innerHTML = head + body; // the toast lives outside #app (index.html), so inert under a sheet does not reach it
-  if (active && S.tab === "settings") {
+  if (active && (S.tab === "settings" || S.gate)) {
     const el = document.getElementById(active);
     if (el) el.focus();
   }
@@ -267,6 +274,7 @@ export function render() {
 export function renderTabs() {
   let nav = $("nav.tabs");
   if (!nav) { nav = document.createElement("nav"); nav.className = "tabs"; nav.setAttribute("aria-label", t("tab.aria")); document.body.appendChild(nav); }
+  nav.hidden = !!S.gate; // the start screen has no tabs
   nav.innerHTML = `<div class="in">${["diary", "foods", "settings"].map(k => [k, t("tab." + k)]).map(([k, l]) =>
     `<button data-act="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</div>`;
 }

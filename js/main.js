@@ -21,6 +21,7 @@ async function init(authLink) {
     if (ai) { AI.provider = ai.provider || "gemini"; AI.keys = { ...AI.keys, ...(ai.keys || {}) }; AI.geminiModel = ai.geminiModel || AI.geminiModel; }
     S.acctBannerOff = !!(await IDB.get("kv", "acctBannerOff"));
     await Cloud.load();
+    S.gate = !Cloud.user; // not signed in: the app opens on the sign-in / sign-up screen
     S.mode = "ready";
     S.foods = await IDB.all("foods");
     await watchDay();

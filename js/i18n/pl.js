@@ -303,4 +303,7 @@ export const pl = {
   "sync.skipped": "Nie udało się odczytać rekordów z chmury: {n}.",
   "account.err.notSynced": "Nie udało się potwierdzić, że wszystko jest w chmurze, więc nie wylogowano, aby nic nie zginęło. Sprawdź internet i spróbuj ponownie.",
   "app.storageBlocked": "Yummer jest otwarty w innej karcie ze starszą wersją. Zamknij ją, a ta się załaduje.",
+  "welcome.text": "Dziennik żywienia: kalorie, białko, tłuszcze i węglowodany. Zaloguj się lub zarejestruj, aby dziennik był w chmurze.",
+  "welcome.skip": "Kontynuuj bez konta",
+  "welcome.skipHint": "Bez konta dziennik zostaje tylko na tym telefonie. Zalogować się można później w Ustawieniach.",
 };
