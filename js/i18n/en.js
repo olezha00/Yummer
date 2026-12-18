@@ -305,4 +305,6 @@ export const en = {
   "welcome.backupHint": "This phone already has a diary. It goes up to the cloud when you sign in. You can also save a copy to a file.",
   "account.err.waitSeconds": "An email was just sent to this address. You can try again in {n} s.",
   "account.err.emailQuota": "The email service cannot send right now: the hourly email limit is used up. Try again later.",
+  "account.err.existsUnconfirmed": "An account with this email is already registered but not confirmed. We sent the email again: open its link, then sign in.",
+  "account.sending": "Sending the email…",
 };

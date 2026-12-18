@@ -305,4 +305,6 @@ export const pl = {
   "welcome.backupHint": "Na tym telefonie jest już dziennik. Po zalogowaniu trafi do chmury. Możesz też zapisać jego kopię do pliku.",
   "account.err.waitSeconds": "Na ten adres właśnie wysłano e-mail. Spróbuj ponownie za {n} s.",
   "account.err.emailQuota": "Serwis pocztowy nie może teraz wysłać wiadomości: wyczerpano godzinny limit e-maili. Spróbuj później.",
+  "account.err.existsUnconfirmed": "Konto z tym adresem jest już zarejestrowane, ale niepotwierdzone. Wysłaliśmy e-mail ponownie: otwórz link i zaloguj się.",
+  "account.sending": "Wysyłamy e-mail…",
 };

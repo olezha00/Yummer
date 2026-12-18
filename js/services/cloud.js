@@ -25,6 +25,7 @@ export function errorCode(status, body) {
   if (/email not confirmed/i.test(msg)) return "email_not_confirmed";
   if (/already registered/i.test(msg)) return "user_already_exists";
   if (/password should be|weak password/i.test(msg)) return "weak_password";
+  if (/email rate limit|after \d+ seconds?/i.test(msg)) return "over_email_send_rate_limit";
   if (status === 429) return "over_request_rate_limit";
   if (typeof code === "string" && /^(PGRST20[05]|42P01)$/.test(code)) return "no_tables";
   if (typeof code === "string" && code === "42501") return "forbidden";
@@ -39,6 +40,7 @@ export function cloudErrorText(e) {
   if (c === "invalid_credentials" || c === "invalid_grant") return tText("account.err.credentials");
   if (c === "email_not_confirmed") return tText("account.err.notConfirmed");
   if (c === "user_already_exists" || c === "email_exists") return tText("account.err.exists");
+  if (c === "user_unconfirmed") return tText("account.err.existsUnconfirmed");
   if (c === "weak_password") return tText("account.err.weakPassword");
   if (c === "same_password") return tText("account.err.samePassword");
   if (c === "validation_failed" || c === "email_address_invalid") return tText("account.err.badEmail");
@@ -81,6 +83,13 @@ export const refused = e => [400, 401, 403].includes(e?.status) && !/rate_limit/
 
 /** True when a sign-up reply is Supabase's stand-in for an address that already has a confirmed account. */
 export const accountExists = j => !!(j && typeof j === "object" && Array.isArray(j.identities) && j.identities.length === 0);
+
+/** True when a sign-up reply is for a user created well before this letter (registered earlier, not confirmed).
+ *  Both times come from the server, so the phone's clock does not matter. */
+export function registeredBefore(j) {
+  const created = Date.parse(j?.created_at), sent = Date.parse(j?.confirmation_sent_at);
+  return Number.isFinite(created) && Number.isFinite(sent) && sent - created > 60000;
+}
 
 export const Cloud = {
   session: null,
@@ -129,6 +138,8 @@ export const Cloud = {
     // With "Confirm email" on, Supabase does not say an address is taken (so outsiders cannot probe for accounts):
     // it answers with a stand-in user that has no identities, and sends no letter. That means the account exists.
     if (accountExists(j)) throw cloudError("user_already_exists");
+    // An address registered earlier but never confirmed: Supabase sends the confirmation letter again.
+    if (registeredBefore(j)) throw cloudError("user_unconfirmed");
     return { confirm: true };
   },
   async signIn(email, password) {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountExists, Cloud, cloudErrorText, errorCode, parseAuthHash, refused, sessionFrom, SUPABASE_URL } from "../js/services/cloud.js";
+import { accountExists, Cloud, registeredBefore, cloudErrorText, errorCode, parseAuthHash, refused, sessionFrom, SUPABASE_URL } from "../js/services/cloud.js";
 import { maxRev, OVERLAP, planPush, pullFrom, rowFor } from "../js/services/sync.js";
 
 const UID = "11111111-2222-3333-4444-555555555555";
@@ -145,4 +145,14 @@ test("sign-up for an address that already has an account is refused", async () =
 test("mail limits are explained: wait N seconds, or the hourly quota", () => {
   assert.match(cloudErrorText({ code: "over_email_send_rate_limit", message: "For security purposes, you can only request this after 42 seconds." }), /42/);
   assert.notEqual(cloudErrorText({ code: "over_email_send_rate_limit", message: "email rate limit exceeded" }), cloudErrorText({ code: "over_request_rate_limit" }));
+});
+test("an address registered earlier but not confirmed is reported, not signed up again", async () => {
+  const old = { id: UID, email: "a@b.pl", identities: [{ provider: "email" }], created_at: "2026-12-01T10:00:00Z", confirmation_sent_at: "2026-12-18T11:00:00Z" };
+  fakeCloud(() => reply(200, old));
+  await assert.rejects(Cloud.signUp("a@b.pl", "secret123", "https://x/"), e => e.code === "user_unconfirmed");
+  assert.equal(registeredBefore({ created_at: "2026-12-18T11:00:00.100Z", confirmation_sent_at: "2026-12-18T11:00:00.300Z" }), false); // a new user
+  assert.equal(registeredBefore({ id: UID }), false);
+});
+test("an email limit without an error code is still read as the email limit", () => {
+  assert.equal(errorCode(429, { code: 429, msg: "Email rate limit exceeded" }), "over_email_send_rate_limit");
 });

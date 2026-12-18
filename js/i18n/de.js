@@ -305,4 +305,6 @@ export const de = {
   "welcome.backupHint": "Auf diesem Handy gibt es schon ein Tagebuch. Nach der Anmeldung wird es in die Cloud hochgeladen. Du kannst auch eine Kopie als Datei speichern.",
   "account.err.waitSeconds": "An diese Adresse wurde gerade eine E-Mail gesendet. Versuch es in {n} s erneut.",
   "account.err.emailQuota": "Der E-Mail-Dienst kann gerade nicht senden: das stündliche E-Mail-Limit ist erreicht. Versuch es später erneut.",
+  "account.err.existsUnconfirmed": "Mit dieser E-Mail ist schon ein Konto registriert, aber nicht bestätigt. Wir haben die E-Mail erneut gesendet: öffne den Link und melde dich an.",
+  "account.sending": "E-Mail wird gesendet…",
 };

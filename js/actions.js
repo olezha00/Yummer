@@ -238,7 +238,7 @@ async function submitAccount(form) {
     busyBtn(form, false);
     if (e?.code === "email_not_confirmed" && !S.acct.unconfirmed) { S.acct.unconfirmed = true; render(); }
     // The address already has an account: switch to Sign in, with the email kept, and say why.
-    if (e?.code === "user_already_exists" && S.acct.mode === "signup") { S.acct.mode = "signin"; render(); }
+    if ((e?.code === "user_already_exists" || e?.code === "user_unconfirmed") && S.acct.mode === "signup") { S.acct.mode = "signin"; render(); }
     acctStatus(e?.code === "other_account" ? tText("account.err.otherAccount", { email: e.message }) : cloudErrorText(e), true);
   }
 }
@@ -423,13 +423,19 @@ export function bindEvents() {
       case "acctResend": {
         const email = S.acct.sent || ($("#a-email")?.value || S.acct.email).trim().toLowerCase();
         if (!email) return acctStatus(tText("account.err.badEmail"), true);
+        if (b.disabled) break; // a double tap would ask for a second letter, which the server refuses
+        b.disabled = true; acctStatus(tText("account.sending"));
         try { await Cloud.resend(email, appURL()); acctStatus(tText("account.resent", { email })); } catch (e) { acctStatus(cloudErrorText(e), true); }
+        finally { b.disabled = false; }
         break;
       }
       case "acctForgot": {
         const email = ($("#a-email")?.value || "").trim().toLowerCase(); S.acct.email = email;
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return acctStatus(tText("account.err.forgotEmail"), true);
+        if (b.disabled) break; // a double tap would ask for a second letter, which the server refuses
+        b.disabled = true; acctStatus(tText("account.sending"));
         try { await Cloud.recover(email, appURL()); acctStatus(tText("account.resetSent", { email })); } catch (e) { acctStatus(cloudErrorText(e), true); }
+        finally { b.disabled = false; }
         break;
       }
       case "acctCancelRecovery": S.acct.recovery = null; render(); break;
