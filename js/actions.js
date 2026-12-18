@@ -438,7 +438,7 @@ export function bindEvents() {
         let r;
         try { r = await signOut(); } catch (e) { b.disabled = false; acctStatus(cloudErrorText(e), true); break; }
         if (!r.ok) { render(); acctStatus(r.left ? tText("account.err.unsent", { n: r.left }) : tText("account.err.notSynced"), true); break; }
-        S.acct = { ...S.acct, sent: null, notice: null, mode: "signin" }; S.gate = true; render(); window.scrollTo(0, 0); toast(tText("account.signedOut"));
+        S.acct = { ...S.acct, sent: null, notice: null, mode: "signin" }; S.gate = true; S.localData = false; render(); window.scrollTo(0, 0); toast(tText("account.signedOut")); // the diary left the phone with the sign-out
         break;
       }
       case "export": doExport(); break;

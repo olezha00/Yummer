@@ -7,7 +7,6 @@ import { Cloud, parseAuthHash } from "./services/cloud.js";
 import { Sync, syncNow, syncSoon } from "./services/sync.js";
 import { watchForUpdates } from "./services/updates.js";
 import { onChange, S, ui } from "./state.js";
-import { closeSheet } from "./ui/sheet.js";
 import { render } from "./ui/views.js";
 
 /* Yummer entry point: open storage, load settings, wire events, render. */
@@ -26,12 +25,15 @@ async function init(authLink) {
     S.gate = !Cloud.user;
     S.mode = "ready";
     S.foods = await IDB.all("foods");
+    // The start screen offers a backup of a diary kept on this phone (it can always be saved, even without signing in).
+    S.localData = S.foods.length > 0 || (await IDB.tx("entries", "readonly", st => st.count())) > 0;
     await watchDay();
     // Cloud sync: after each local change, and now (when signed in). Status changes repaint only the sync line.
     hooks.localWrite = () => syncSoon();
     Sync.onChange = paintSync;
-    // A session that ended (refused refresh) brings back the start screen.
-    Cloud.onChange = () => { if (!Cloud.user && !S.gate) { S.gate = true; if (ui.sheet) closeSheet(); render(); } };
+    // A session that ended (refused refresh) brings back the start screen. An open sheet stays, so nothing typed is lost;
+    // what it saves stays on the phone and goes up after the next sign-in.
+    Cloud.onChange = () => { if (!Cloud.user && !S.gate) { S.gate = true; render(); } };
     if (authLink) await handleAuthLink(authLink);
     if (Cloud.user) syncNow();
   } catch (e) {

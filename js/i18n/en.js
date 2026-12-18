@@ -302,4 +302,5 @@ export const en = {
   "account.err.notSynced": "Could not confirm that everything is saved in the cloud, so you stay signed in and nothing is lost. Check your connection and try again.",
   "app.storageBlocked": "Yummer is open in another tab with an older version. Close it and this one will load.",
   "welcome.text": "A food diary for calories, protein, fat and carbs. Sign in or sign up to use the app. Your diary is kept in the cloud, so it survives a new phone.",
+  "welcome.backupHint": "This phone already has a diary. It goes up to the cloud when you sign in. You can also save a copy to a file.",
 };

@@ -302,4 +302,5 @@ export const de = {
   "account.err.notSynced": "Es ließ sich nicht bestätigen, dass alles in der Cloud ist, daher bleibst du angemeldet und nichts geht verloren. Prüfe die Verbindung und versuch es erneut.",
   "app.storageBlocked": "Yummer ist in einem anderen Tab mit einer älteren Version geöffnet. Schließe ihn, dann lädt dieser.",
   "welcome.text": "Ernährungstagebuch für Kalorien, Eiweiß, Fett und Kohlenhydrate. Melde dich an oder registriere dich, um die App zu nutzen. Dein Tagebuch liegt in der Cloud und übersteht so einen Handywechsel.",
+  "welcome.backupHint": "Auf diesem Handy gibt es schon ein Tagebuch. Nach der Anmeldung wird es in die Cloud hochgeladen. Du kannst auch eine Kopie als Datei speichern.",
 };

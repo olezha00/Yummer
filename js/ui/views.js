@@ -193,7 +193,12 @@ export function viewAccount(onStart = false) {
 
 /** The start screen while nobody is signed in: sign in or sign up (the app is for signed-in people only). */
 export function viewWelcome() {
-  return `<p class="muted" style="margin:0 0 14px">${t("welcome.text")}</p>${viewAccount(true)}`;
+  return `<p class="muted" style="margin:0 0 14px">${t("welcome.text")}</p>${viewAccount(true)}${S.localData ? `
+  <div class="card stack" style="margin-top:14px">
+    <p class="small muted" style="margin:0">${t("welcome.backupHint")}</p>
+    <button class="btn" data-act="export">${t("backup.export")}</button>
+    <div class="status" id="bkStatus"></div>
+  </div>` : ""}`;
 }
 
 export function viewSettings() {
