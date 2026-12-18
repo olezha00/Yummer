@@ -137,7 +137,7 @@ export async function runOffSearch(translate = false) {
 /** Fills the search sheet's recent list for its meal; a reply for a meal no longer chosen is dropped. */
 function loadRecent() {
   const meal = ui.sheet?.meal;
-  Data.recent(meal).then(r => { if (ui.sheet && ui.sheet.step === "search" && ui.sheet.meal === meal) { ui.sheet.recent = r; renderSheet(); } });
+  Data.recent(meal, S.date).then(r => { if (ui.sheet && ui.sheet.step === "search" && ui.sheet.meal === meal) { ui.sheet.recent = r; renderSheet(); } });
 }
 export function cancelOffSearch() { clearTimeout(offTimer); offSeq++; offCtl?.abort(); offCtl = null; }
 

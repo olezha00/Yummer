@@ -173,11 +173,11 @@ export const Data = {
   async restoreEntry(e) { await IDB.commit([{ store: "entries", value: e }]); await watchDay(); },
   async deleteEntry(id) { await IDB.commit([{ store: "entries", del: id }]); await watchDay(); },
   /** Recent foods for the add sheet: the last time this meal was eaten first, then the latest meal, then other recent foods. */
-  async recent(meal) {
+  async recent(meal, date) {
     // Newest first via the createdAt index; reads a bounded slice of the diary instead of all of it.
     const list = [];
     await IDB.scanDesc("entries", "createdAt", e => { if (e.per100) list.push(e); return list.length < RECENT_SCAN; });
-    return orderRecent(list, meal);
+    return orderRecent(list, meal, date);
   },
   async exportAll() {
     return { app: "yummer", version: 1, exportedAt: new Date().toISOString(), goals: await IDB.get("kv", "goals") || null, foods: await IDB.all("foods"), entries: await IDB.all("entries") };
@@ -196,15 +196,18 @@ export const Data = {
 
 const RECENT_SCAN = 300;
 /**
- * Orders recent diary entries (newest first) for the add sheet, one per food:
- * the foods of the last `meal` (same date and meal), then those of the latest meal of any kind,
- * then other recent foods until there are `limit`. Both meals are always shown whole.
+ * Orders recent diary entries (newest logged first) for the add sheet, one per food:
+ * the foods of the last `meal` by diary date (not the one on `date` being filled now),
+ * then those of the latest meal of any kind, then other recent foods until there are `limit`.
+ * Both meals are always shown whole.
  */
-export function orderRecent(entries, meal, limit = 12) {
+export function orderRecent(entries, meal, date, limit = 12) {
   const occ = e => e.date + "|" + e.meal;
-  const latest = entries[0] ? occ(entries[0]) : null;
-  const same = entries.find(e => e.meal === meal);
-  const groups = [same ? occ(same) : null, latest].filter(Boolean);
+  // the latest by diary date; among equal dates, the one logged last (entries come newest first)
+  const latestOf = list => list.reduce((b, e) => (!b || e.date > b.date ? e : b), null);
+  const latest = latestOf(entries);
+  const same = latestOf(entries.filter(e => e.meal === meal && e.date !== date));
+  const groups = [same && occ(same), latest && occ(latest)].filter(Boolean);
   const seen = new Set(), out = [];
   const take = e => { const k = norm(e.name); if (!seen.has(k)) { seen.add(k); out.push(e); } };
   for (const g of groups) for (const e of entries) if (occ(e) === g) take(e);
