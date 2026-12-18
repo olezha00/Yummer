@@ -175,8 +175,10 @@ export const Data = {
   /** Recent foods for the add sheet: the last time this meal was eaten first, then the latest meal, then other recent foods. */
   async recent(meal, date) {
     // Newest first via the createdAt index; reads a bounded slice of the diary instead of all of it.
-    const list = [];
-    await IDB.scanDesc("entries", "createdAt", e => { if (e.per100) list.push(e); return list.length < RECENT_SCAN; });
+    // Only entries with per-100 values can be added again, so a meal holding none of them is skipped
+    // and "the last lunch" is the last lunch with foods to repeat.
+    const list = []; let n = 0;
+    await IDB.scanDesc("entries", "createdAt", e => { if (e.per100) list.push(e); return ++n < RECENT_SCAN; });
     return orderRecent(list, meal, date);
   },
   async exportAll() {
