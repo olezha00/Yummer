@@ -179,7 +179,9 @@ export const Cloud = {
 
   /** Deletes the account on the server (supabase/schema.sql: delete_my_account), with all its rows, then forgets the session. */
   async deleteAccount() {
-    await this.rest("rpc/delete_my_account", { method: "POST", body: {} });
+    const del = () => this.rest("rpc/delete_my_account", { method: "POST", body: {} });
+    // A lost reply may hide a delete that worked: asking again is safe (it then deletes nothing and still succeeds).
+    try { await del(); } catch (e) { if (!["network", "timeout"].includes(e?.code)) throw e; await del(); }
     await this.setSession(null);
   },
 

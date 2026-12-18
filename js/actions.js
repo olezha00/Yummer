@@ -458,7 +458,12 @@ export function bindEvents() {
       case "cancelDeleteAccount": S.acct.confirmDel = false; render(); break;
       case "deleteAccount": {
         S.acct.confirmDel = false; b.disabled = true; acctStatus(tText("profile.deleting"));
-        try { await deleteAccount(); } catch (e) { render(); acctStatus(cloudErrorText(e), true); break; }
+        try { await deleteAccount(); }
+        catch (e) {
+          if (Cloud.user) { render(); acctStatus(cloudErrorText(e), true); break; }
+          // The account is gone but the phone could not be cleared: go to the start screen and say so.
+          S.gate = true; S.localData = true; render(); toast(tText("profile.deletedNotWiped"), true); break;
+        }
         S.acct = { ...S.acct, sent: null, notice: null, mode: "signin", email: "" }; S.gate = true; S.localData = false; render(); window.scrollTo(0, 0); toast(tText("profile.deleted"));
         break;
       }

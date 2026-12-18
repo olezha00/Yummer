@@ -46,6 +46,7 @@ export const pl = {
   "profile.deleteWarn": "Konto i cały dziennik zostaną usunięte z chmury i z tego telefonu. Nie da się ich przywrócić. Jeśli chcesz mieć kopię, najpierw zrób kopię zapasową w Ustawieniach.",
   "profile.deleting": "Usuwamy konto…",
   "profile.deleted": "Konto usunięte.",
+  "profile.deletedNotWiped": "Konto zostało usunięte, ale nie udało się wyczyścić dziennika na tym telefonie. Możesz go usunąć w ustawieniach Safari dla tej strony.",
   "profile.err.noDelete": "Usuwanie kont nie jest jeszcze włączone na serwerze: uruchom ponownie supabase/schema.sql w Supabase.",
   "profile.signOutWhere": "Wylogować się możesz w Profilu.",
 

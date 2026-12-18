@@ -46,6 +46,7 @@ export const en = {
   "profile.deleteWarn": "Your account and the whole diary will be deleted from the cloud and from this phone. They cannot be brought back. If you want a copy, make a backup in Settings first.",
   "profile.deleting": "Deleting the account…",
   "profile.deleted": "Account deleted.",
+  "profile.deletedNotWiped": "The account is deleted, but the diary could not be cleared from this phone. You can remove it in Safari's settings for this site.",
   "profile.err.noDelete": "Deleting accounts is not turned on on the server yet: run supabase/schema.sql in Supabase again.",
   "profile.signOutWhere": "You can sign out in Profile.",
 

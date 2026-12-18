@@ -46,6 +46,7 @@ export const de = {
   "profile.deleteWarn": "Dein Konto und das ganze Tagebuch werden aus der Cloud und von diesem Telefon gelöscht. Sie lassen sich nicht wiederherstellen. Wenn du eine Kopie willst, erstelle zuerst eine Sicherung in den Einstellungen.",
   "profile.deleting": "Konto wird gelöscht…",
   "profile.deleted": "Konto gelöscht.",
+  "profile.deletedNotWiped": "Das Konto ist gelöscht, aber das Tagebuch auf diesem Telefon ließ sich nicht entfernen. Du kannst es in den Safari-Einstellungen für diese Seite löschen.",
   "profile.err.noDelete": "Das Löschen von Konten ist auf dem Server noch nicht eingeschaltet: führe supabase/schema.sql in Supabase noch einmal aus.",
   "profile.signOutWhere": "Abmelden kannst du im Profil.",
 

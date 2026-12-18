@@ -186,3 +186,12 @@ test("a failed delete keeps the person signed in", async () => {
   await assert.rejects(Cloud.deleteAccount());
   assert.ok(Cloud.user);
 });
+
+test("a delete whose reply was lost is asked once more", async () => {
+  let n = 0;
+  const calls = fakeCloud(() => { if (!n++) throw new Error("dropped"); return reply(204); });
+  await Cloud.setSession({ ...sessionFrom(tokenReply("a1")) });
+  await Cloud.deleteAccount();
+  assert.equal(calls.length, 2);
+  assert.equal(Cloud.user, null);
+});
