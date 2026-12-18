@@ -109,8 +109,18 @@ header.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; b
 
 nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line); display: flex; justify-content: center; padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 nav.tabs .in { display: flex; width: 100%; max-width: 560px; }
-nav.tabs button { flex: 1; border: 0; background: none; padding: 10px 0 12px; font-size: 13px; font-weight: 600; color: var(--muted); cursor: pointer; border-top: 3px solid transparent; }
-nav.tabs button[aria-current="page"] { color: var(--accent); border-top-color: var(--accent); }
+/* Icon bar: Diary, a round "+" in the middle (add to the meal that fits the time), Profile. */
+nav.tabs .in { justify-content: space-around; align-items: center; }
+nav.tabs .nb { flex: 0 0 auto; width: 64px; height: 52px; border: 0; background: none; color: var(--muted); cursor: pointer; display: grid; place-items: center; position: relative; }
+nav.tabs .nb svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+nav.tabs .nb[aria-current="page"] { color: var(--accent); }
+nav.tabs .nb[aria-current="page"]::after { content: ""; position: absolute; bottom: 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+nav.tabs .plus { width: 52px; height: 44px; margin-block: 4px; border-radius: 22px; background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 10px rgb(0 0 0 / .18); }
+nav.tabs .plus svg { width: 26px; height: 26px; stroke-width: 2.4; }
+.backlink { border: 0; background: none; padding: 6px 0; font: inherit; font-weight: 600; font-size: 16px; color: var(--accent); cursor: pointer; }
+.prow .chev { font-size: 22px; line-height: 1; color: var(--muted); }
+.seg.meals { margin-bottom: 10px; }
+.seg.meals button { padding-inline: 2px; font-size: 12.5px; }
 
 .section-title { font-family: var(--display); font-size: 20px; font-weight: 700; margin: 6px 0 10px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; }

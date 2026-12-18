@@ -151,7 +151,9 @@ export function renderSheet() {
 }
 
 export function sheetSearch(s) {
-  return `<h3>${t("search.add", { meal: mealLabel(s.meal) })}${closeBtn()}</h3>
+  // From the bar's "+": the meal is picked here, the one that fits the time of day comes chosen.
+  const pick = s.pickMeal ? `<div class="seg meals" role="group" aria-label="${t("amount.meal")}">${meals().map(([k, l]) => `<button type="button" data-act="pickMeal" data-meal="${k}" aria-pressed="${k === s.meal}">${l}</button>`).join("")}</div>` : "";
+  return `<h3><span id="stitle">${t("search.add", { meal: mealLabel(s.meal) })}</span>${closeBtn()}</h3>${pick}
     <div class="shead" id="shead" data-seq="${s.statusSeq || 0}">
     <input autocomplete="off" type="search" id="q" placeholder="${t("search.placeholder")}" value="${esc(s.q || "")}" autocorrect="on" spellcheck="true" enterkeyhint="search" data-autofocus>
     <div class="tools">

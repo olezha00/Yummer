@@ -35,6 +35,10 @@ export const ru = {
   "tab.foods": "Мои продукты",
   "tab.settings": "Настройки",
   "tab.aria": "Разделы",
+  "tab.profile": "Профиль",
+  "tab.add": "Добавить запись",
+  "profile.foodsCount": "Продуктов: {n}",
+  "profile.settingsSub": "Аккаунт, цели, язык, ключ ИИ, резервная копия",
 
   "app.loading": "Загружаем дневник…",
   "app.storageError": "Не удалось открыть хранилище на устройстве: {msg}",

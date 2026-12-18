@@ -34,6 +34,10 @@ export const de = {
   "tab.foods": "Meine Produkte",
   "tab.settings": "Einstellungen",
   "tab.aria": "Bereiche",
+  "tab.profile": "Profil",
+  "tab.add": "Eintrag hinzufügen",
+  "profile.foodsCount": "Produkte: {n}",
+  "profile.settingsSub": "Konto, Ziele, Sprache, KI-Schlüssel, Sicherung",
 
   "app.loading": "Tagebuch wird geladen…",
   "app.storageError": "Der Speicher auf dem Gerät konnte nicht geöffnet werden: {msg}",
