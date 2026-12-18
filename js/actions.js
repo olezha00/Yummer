@@ -66,7 +66,7 @@ function amountSheet(food, meal, back) {
 export function handleCode(code) {
   const digits = code.replace(/\s/g, "");
   const found = S.foods.find(f => f.barcode && f.barcode === digits);
-  if (found) { openSheet({ step: "amount", meal: ui.sheet.meal, food: { ...found, source: "mine" }, grams: found.serving || 100, unit: found.serving ? "srv" : "g" }); return; }
+  if (found) { openSheet({ step: "amount", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: { ...found, source: "mine" }, grams: found.serving || 100, unit: found.serving ? "srv" : "g" }); return; }
   if (/^https?:\/\//i.test(digits)) { setStatus(tText("scan.qrLink", { url: digits.slice(0, 60) }), true); return; }
   if (navigator.onLine) { lookupBarcode(digits); return; }
   newProductForm(digits, tText("scan.notMine", { code: digits }));
@@ -76,12 +76,12 @@ export async function lookupBarcode(digits) {
   try {
     const f = await offByBarcode(digits);
     if (!ui.sheet) return;
-    if (offComplete(f)) { openSheet({ step: "amount", meal: ui.sheet.meal, food: f, grams: f.serving || 100, unit: f.serving ? "srv" : "g" }); return; }
+    if (offComplete(f)) { openSheet({ step: "amount", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: f, grams: f.serving || 100, unit: f.serving ? "srv" : "g" }); return; }
     newProductForm(digits, f ? tText("scan.partial") : tText("scan.notInOff", { code: digits }), f);
   } catch (e) { if (ui.sheet) newProductForm(digits, offErrorText(e)); }
 }
 export function newProductForm(digits, why, partial) {
-  openSheet({ step: "food", meal: ui.sheet.meal, food: { ...(partial || {}), barcode: digits, source: undefined }, pendingCode: digits,
+  openSheet({ step: "food", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: { ...(partial || {}), barcode: digits, source: undefined }, pendingCode: digits,
     status: why + " " + tText("scan.newProduct") });
 }
 
@@ -317,7 +317,7 @@ export function bindEvents() {
       if (!code) return setStatus(tText("scan.notFound"), true);
       if (purpose === "scanForm") codeIntoForm(code.trim()); else handleCode(code.trim());
     } else if (purpose === "label" || purpose === "labelForm") {
-      if (ui.sheet.step !== "food") openSheet({ step: "food", meal: ui.sheet.meal, food: { barcode: ui.sheet.pendingCode || null }, busy: true, status: tText("food.reading") });
+      if (ui.sheet.step !== "food") openSheet({ step: "food", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: { barcode: ui.sheet.pendingCode || null }, busy: true, status: tText("food.reading") });
       else { ui.sheet.busy = true; ui.sheet.status = tText("food.reading"); ui.sheet.err = false; renderSheet(); }
       try {
         const cur = readFoodForm();
@@ -350,6 +350,7 @@ export function bindEvents() {
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
       case "plus": { // the bar's "+": add to the Diary's day, in the meal that fits the time of day (it can be changed)
+        if (S.mode !== "ready") break; // nothing to add to while the diary loads or storage failed
         if (S.tab !== "diary") { S.tab = "diary"; S.foodsQ = ""; S.calMonth = null; render(); window.scrollTo(0, 0); }
         openSheet({ step: "search", meal: mealForHour(new Date().getHours()), q: "", recent: [], pickMeal: true });
         Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
@@ -472,7 +473,7 @@ export function bindEvents() {
       case "newFood": openSheet({ step: "food", meal: ui.sheet?.meal || null, food: { name: ui.sheet?.q || "" }, q0: ui.sheet?.q, recent0: ui.sheet?.recent, pickMeal: ui.sheet?.pickMeal }); break;
       case "useMatch": {
         const f = S.foods.find(x => x.id === b.dataset.id); if (!f) return;
-        if (ui.sheet.meal) openSheet({ step: "amount", meal: ui.sheet.meal, food: { ...f, source: "mine" }, grams: f.serving || 100, unit: f.serving ? "srv" : "g" });
+        if (ui.sheet.meal) openSheet({ step: "amount", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: { ...f, source: "mine" }, grams: f.serving || 100, unit: f.serving ? "srv" : "g" });
         else openSheet({ step: "food", id: f.id, food: { ...f } });   // opened from My foods: show the saved product
         break;
       }
