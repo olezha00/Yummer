@@ -213,6 +213,7 @@ export async function doExport() {
 /** Where links in Supabase letters lead back to: this page, without any # part. */
 const appURL = () => location.origin + location.pathname;
 function acctStatus(text, err) { const st = $("#acctStatus"); if (st) { st.className = "status" + (err ? " err" : ""); st.textContent = text; } }
+const leaveStatus = (text, err) => { const st = $("#leaveStatus"); if (st) { st.className = "status" + (err ? " err" : ""); st.textContent = text; } };
 const busyBtn = (form, on) => { const b = form?.querySelector("[type=submit]"); if (b) b.disabled = on; };
 
 async function submitAccount(form) {
@@ -457,10 +458,10 @@ export function bindEvents() {
       case "askDeleteAccount": S.acct.confirmDel = true; S.acct.confirmOut = false; render(); break;
       case "cancelDeleteAccount": S.acct.confirmDel = false; render(); break;
       case "deleteAccount": {
-        S.acct.confirmDel = false; b.disabled = true; acctStatus(tText("profile.deleting"));
+        S.acct.confirmDel = false; b.disabled = true; leaveStatus(tText("profile.deleting"));
         try { await deleteAccount(); }
         catch (e) {
-          if (Cloud.user) { render(); acctStatus(cloudErrorText(e), true); break; }
+          if (Cloud.user) { render(); leaveStatus(cloudErrorText(e), true); break; }
           // The account is gone but the phone could not be cleared: go to the start screen and say so.
           S.gate = true; S.localData = true; render(); toast(tText("profile.deletedNotWiped"), true); break;
         }
@@ -468,10 +469,10 @@ export function bindEvents() {
         break;
       }
       case "signOut": {
-        S.acct.confirmOut = false; b.disabled = true; acctStatus(tText("account.signingOut"));
+        S.acct.confirmOut = false; b.disabled = true; leaveStatus(tText("account.signingOut"));
         let r;
-        try { r = await signOut(); } catch (e) { b.disabled = false; acctStatus(cloudErrorText(e), true); break; }
-        if (!r.ok) { render(); acctStatus(r.left ? tText("account.err.unsent", { n: r.left }) : tText("account.err.notSynced"), true); break; }
+        try { r = await signOut(); } catch (e) { b.disabled = false; leaveStatus(cloudErrorText(e), true); break; }
+        if (!r.ok) { render(); leaveStatus(r.left ? tText("account.err.unsent", { n: r.left }) : tText("account.err.notSynced"), true); break; }
         S.acct = { ...S.acct, sent: null, notice: null, mode: "signin" }; S.gate = true; S.localData = false; render(); window.scrollTo(0, 0); toast(tText("account.signedOut")); // the diary left the phone with the sign-out
         break;
       }
