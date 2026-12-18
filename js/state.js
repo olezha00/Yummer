@@ -16,6 +16,7 @@ export const S = {
   // Account card in Settings: mode signin | signup; sent = email a confirmation letter went to;
   // notice = { text, err } after an email link; recovery = { token, email } while setting a new password.
   acct: { mode: "signin", email: "", sent: null, notice: null, recovery: null, confirmOut: false, unconfirmed: false },
+  gate: false, // the start screen with sign-in and sign-up, shown while nobody is signed in
   acctBannerOff: false, // the Diary hint to sign in was closed
 };
 

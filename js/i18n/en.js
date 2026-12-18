@@ -303,4 +303,7 @@ export const en = {
   "sync.skipped": "Could not read {n} records from the cloud.",
   "account.err.notSynced": "Could not confirm that everything is saved in the cloud, so you stay signed in and nothing is lost. Check your connection and try again.",
   "app.storageBlocked": "Yummer is open in another tab with an older version. Close it and this one will load.",
+  "welcome.text": "A food diary for calories, protein, fat and carbs. Sign in or sign up to keep your diary in the cloud.",
+  "welcome.skip": "Continue without an account",
+  "welcome.skipHint": "Without an account the diary stays on this phone only. You can sign in later in Settings.",
 };
