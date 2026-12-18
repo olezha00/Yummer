@@ -1,4 +1,4 @@
-import { DEFAULT_GOALS, FOOD_SORTS, genericFoods, isOwnFood, mealForHour, mealLabel, searchFoods } from "./data/foods.js";
+import { DEFAULT_GOALS, FOOD_SORTS, genericFoods, isOwnFood, MEAL_KEYS, mealForHour, mealLabel, searchFoods } from "./data/foods.js";
 import { I18N, setLang, tText } from "./i18n.js";
 import { findMatches } from "./data/match.js";
 import { Data, IDB, sanitizeAIItem, watchDay } from "./data/store.js";
@@ -59,14 +59,14 @@ export async function codeIntoForm(code) {
 
 /** The amount sheet for `food`; when coming back from editing its values, keeps the amount chosen before. */
 function amountSheet(food, meal, back) {
-  if (back) return { step: "amount", meal, food, grams: +back.grams || food.serving || 100, unit: back.unit === "srv" && food.serving ? "srv" : "g", q0: back.q0, recent0: back.recent0, forToday: back.forToday, backTo: back.backTo };
+  if (back) return { step: "amount", meal, food, grams: +back.grams || food.serving || 100, unit: back.unit === "srv" && food.serving ? "srv" : "g", q0: back.q0, recent0: back.recent0, forToday: back.forToday, backTo: back.backTo, pickMeal: back.pickMeal };
   return { step: "amount", meal, food, grams: food.serving || 100, unit: food.serving ? "srv" : "g" };
 }
 
 export function handleCode(code) {
   const digits = code.replace(/\s/g, "");
   const found = S.foods.find(f => f.barcode && f.barcode === digits);
-  if (found) { openSheet({ step: "amount", meal: ui.sheet.meal, food: { ...found, source: "mine" }, grams: found.serving || 100, unit: found.serving ? "srv" : "g" }); return; }
+  if (found) { openSheet({ step: "amount", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: { ...found, source: "mine" }, grams: found.serving || 100, unit: found.serving ? "srv" : "g" }); return; }
   if (/^https?:\/\//i.test(digits)) { setStatus(tText("scan.qrLink", { url: digits.slice(0, 60) }), true); return; }
   if (navigator.onLine) { lookupBarcode(digits); return; }
   newProductForm(digits, tText("scan.notMine", { code: digits }));
@@ -76,12 +76,12 @@ export async function lookupBarcode(digits) {
   try {
     const f = await offByBarcode(digits);
     if (!ui.sheet) return;
-    if (offComplete(f)) { openSheet({ step: "amount", meal: ui.sheet.meal, food: f, grams: f.serving || 100, unit: f.serving ? "srv" : "g" }); return; }
+    if (offComplete(f)) { openSheet({ step: "amount", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: f, grams: f.serving || 100, unit: f.serving ? "srv" : "g" }); return; }
     newProductForm(digits, f ? tText("scan.partial") : tText("scan.notInOff", { code: digits }), f);
   } catch (e) { if (ui.sheet) newProductForm(digits, offErrorText(e)); }
 }
 export function newProductForm(digits, why, partial) {
-  openSheet({ step: "food", meal: ui.sheet.meal, food: { ...(partial || {}), barcode: digits, source: undefined }, pendingCode: digits,
+  openSheet({ step: "food", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: { ...(partial || {}), barcode: digits, source: undefined }, pendingCode: digits,
     status: why + " " + tText("scan.newProduct") });
 }
 
@@ -147,7 +147,7 @@ export async function runAIEstimate() {
     const f = await estimateFood(q);
     if (!ui.sheet || ui.sheet.step !== "search") return;
     if (!f.name || [f.kcal, f.protein, f.fat, f.carbs].every(v => v == null)) { ui.sheet.aiBusy = false; return setStatus(tText("off.aiUnclear"), true); }
-    openSheet({ step: "food", meal: ui.sheet.meal, food: f, q0: ui.sheet.q, recent0: ui.sheet.recent, matches: findMatches(f, S.foods),
+    openSheet({ step: "food", meal: ui.sheet.meal, food: f, q0: ui.sheet.q, recent0: ui.sheet.recent, pickMeal: ui.sheet.pickMeal, matches: findMatches(f, S.foods),
       status: tText("off.aiEstimated", { provider: AI.label() }) });
   } catch (e) {
     if (!ui.sheet || ui.sheet.step !== "search") return;
@@ -317,7 +317,7 @@ export function bindEvents() {
       if (!code) return setStatus(tText("scan.notFound"), true);
       if (purpose === "scanForm") codeIntoForm(code.trim()); else handleCode(code.trim());
     } else if (purpose === "label" || purpose === "labelForm") {
-      if (ui.sheet.step !== "food") openSheet({ step: "food", meal: ui.sheet.meal, food: { barcode: ui.sheet.pendingCode || null }, busy: true, status: tText("food.reading") });
+      if (ui.sheet.step !== "food") openSheet({ step: "food", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: { barcode: ui.sheet.pendingCode || null }, busy: true, status: tText("food.reading") });
       else { ui.sheet.busy = true; ui.sheet.status = tText("food.reading"); ui.sheet.err = false; renderSheet(); }
       try {
         const cur = readFoodForm();
@@ -349,11 +349,24 @@ export function bindEvents() {
       case "calDay": { const k = pickedDate(b.dataset.k); S.calMonth = null; if (k && k !== S.date) { S.date = k; render(); watchDay(); } else render(); break; }
       case "close": cancelOffSearch(); closeSheet(); break;
       case "add": openSheet({ step: "search", meal: b.dataset.meal, q: "", recent: [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
+      case "plus": { // the bar's "+": add to the Diary's day, in the meal that fits the time of day (it can be changed)
+        if (S.mode !== "ready") break; // nothing to add to while the diary loads or storage failed
+        if (S.tab !== "diary") { S.tab = "diary"; S.foodsQ = ""; S.calMonth = null; render(); window.scrollTo(0, 0); }
+        openSheet({ step: "search", meal: mealForHour(new Date().getHours()), q: "", recent: [], pickMeal: true });
+        Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); break;
+      }
+      case "pickMeal": { // a meal chip in the search sheet: only the title and the chips change, the search box keeps its text and keyboard
+        if (!ui.sheet || !MEAL_KEYS.includes(b.dataset.meal)) break;
+        ui.sheet.meal = b.dataset.meal;
+        const st = $("#stitle"); if (st) st.textContent = tText("search.add", { meal: mealLabel(ui.sheet.meal) });
+        for (const c of document.querySelectorAll('[data-act="pickMeal"]')) c.setAttribute("aria-pressed", String(c === b));
+        break;
+      }
       case "back": {
         const bt = ui.sheet.backTo;
         if (bt?.close) { closeSheet(); break; } // opened from My foods' "+"
         if (bt) { openSheet(bt); break; }
-        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [] }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); renderSheet(); break;
+        openSheet({ step: "search", meal: ($("#mealSel")?.value) || ui.sheet.meal, q: ui.sheet.q0 || "", recent: ui.sheet.recent0 || [], pickMeal: ui.sheet.pickMeal }); Data.recent().then(r => { if (ui.sheet && ui.sheet.step === "search") { ui.sheet.recent = r; renderSheet(); } }); scheduleOffSearch(); renderSheet(); break;
       }
       case "pick": {
         const src = b.dataset.src, id = b.dataset.id;
@@ -362,7 +375,7 @@ export function bindEvents() {
         if (!f) return;
         f = { ...f, source: src };
         const grams = f.lastGrams || f.serving || 100;
-        openSheet({ step: "amount", meal: ui.sheet.meal, food: f, grams, unit: f.serving && !f.lastGrams ? "srv" : "g", q0: ui.sheet.q, recent0: ui.sheet.recent });
+        openSheet({ step: "amount", meal: ui.sheet.meal, food: f, grams, unit: f.serving && !f.lastGrams ? "srv" : "g", q0: ui.sheet.q, recent0: ui.sheet.recent, pickMeal: ui.sheet.pickMeal });
         break;
       }
       case "unit": ui.sheet.unit = b.dataset.u; renderSheet(); break;
@@ -395,7 +408,7 @@ export function bindEvents() {
       }
       case "undoDelete": { const e = lastDeleted; lastDeleted = null; clearToast(); if (e) await safe(Data.restoreEntry(e)); break; }
       case "delEntry": { const id = ui.sheet.id; closeSheet(); await safe(Data.deleteEntry(id), tText("amount.deleted")); break; }
-      case "toAI": if (!AI.ready()) return setStatus(tText("ai.needKeyDescribe"), true); openSheet({ step: "ai", meal: ui.sheet.meal, text: ui.sheet.q || "", q0: ui.sheet.q, recent0: ui.sheet.recent }); break;
+      case "toAI": if (!AI.ready()) return setStatus(tText("ai.needKeyDescribe"), true); openSheet({ step: "ai", meal: ui.sheet.meal, text: ui.sheet.q || "", q0: ui.sheet.q, recent0: ui.sheet.recent, pickMeal: ui.sheet.pickMeal }); break;
       case "runAI": runAI(); break;
       case "offRetry": runOffSearch(); break;
       case "offPolish": runOffSearch(true); break;
@@ -457,10 +470,10 @@ export function bindEvents() {
       case "provider": AI.provider = b.dataset.p; S.confirmKeyDel = false; await saveAISettings(); render(); break;
       case "labelPhoto": if (!AI.ready()) return setStatus(tText("ai.needKeyLabel"), true); pickPhoto("label"); break;
       case "labelIntoForm": ui.sheet.food = readFoodForm(); if (!AI.ready()) return setStatus(tText("ai.needKeyLabel"), true); pickPhoto("labelForm"); break;
-      case "newFood": openSheet({ step: "food", meal: ui.sheet?.meal || null, food: { name: ui.sheet?.q || "" }, q0: ui.sheet?.q, recent0: ui.sheet?.recent }); break;
+      case "newFood": openSheet({ step: "food", meal: ui.sheet?.meal || null, food: { name: ui.sheet?.q || "" }, q0: ui.sheet?.q, recent0: ui.sheet?.recent, pickMeal: ui.sheet?.pickMeal }); break;
       case "useMatch": {
         const f = S.foods.find(x => x.id === b.dataset.id); if (!f) return;
-        if (ui.sheet.meal) openSheet({ step: "amount", meal: ui.sheet.meal, food: { ...f, source: "mine" }, grams: f.serving || 100, unit: f.serving ? "srv" : "g" });
+        if (ui.sheet.meal) openSheet({ step: "amount", meal: ui.sheet.meal, pickMeal: ui.sheet.pickMeal, food: { ...f, source: "mine" }, grams: f.serving || 100, unit: f.serving ? "srv" : "g" });
         else openSheet({ step: "food", id: f.id, food: { ...f } });   // opened from My foods: show the saved product
         break;
       }

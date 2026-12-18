@@ -34,6 +34,10 @@ export const pl = {
   "tab.foods": "Moje produkty",
   "tab.settings": "Ustawienia",
   "tab.aria": "Sekcje",
+  "tab.profile": "Profil",
+  "tab.add": "Dodaj wpis",
+  "profile.foodsCount": "Produkty: {n}",
+  "profile.settingsSub": "Konto, cele, język, klucz AI, kopia zapasowa",
 
   "app.loading": "Wczytujemy dziennik…",
   "app.storageError": "Nie udało się otworzyć pamięci na urządzeniu: {msg}",

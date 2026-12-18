@@ -34,6 +34,10 @@ export const en = {
   "tab.foods": "My foods",
   "tab.settings": "Settings",
   "tab.aria": "Sections",
+  "tab.profile": "Profile",
+  "tab.add": "Add food",
+  "profile.foodsCount": "Products: {n}",
+  "profile.settingsSub": "Account, goals, language, AI key, backup",
 
   "app.loading": "Loading your diary…",
   "app.storageError": "Couldn't open storage on this device: {msg}",

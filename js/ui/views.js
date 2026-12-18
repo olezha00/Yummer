@@ -27,6 +27,14 @@ export function macroBar(label, key, tot, g, color) {
 const TRASH = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>`;
 /** Calendar icon for the date picker in the Diary header. */
 const CAL = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`;
+/** Bottom bar icons: Diary (an open book), Add (plus) and Profile (a person). Buttons carry the labels. */
+const NAV_ICON = {
+  diary: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10 5 7.5 4.5 4 4.5v13.5c3.5 0 6 .5 8 2 2-1.5 4.5-2 8-2V4.5c-3.5 0-6 .5-8 2zM12 6.5V20"/></svg>`,
+  add: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>`,
+  profile: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.8-3.8 3.8-6 7.5-6s6.7 2.2 7.5 6"/></svg>`,
+};
+/** Which bottom bar button a page belongs to: My foods and Settings live in Profile. */
+export const navTab = tab => tab === "diary" ? "diary" : "profile";
 /** Small «own» label for products the user made themselves. */
 export const ownTag = () => `<span class="tag">${t("search.tagOwn")}</span>`;
 /** One macro value with a colored round badge holding its first letter; screen readers hear the full name. */
@@ -65,6 +73,15 @@ export function calendar(ym) {
     <div class="calgrid">${wd.map(d => `<span class="wd">${esc(d)}</span>`).join("")}${monthGrid(y, m).flat().map(cell).join("")}</div>
     ${S.date !== td || ym !== td.slice(0, 7) ? `<button class="caltoday" data-act="calToday">${t("day.today")}</button>` : ""}
   </div>`;
+}
+
+/** Profile: who is signed in, then My foods and Settings. */
+export function viewProfile() {
+  const n = S.foods.filter(isOwnFood).length;
+  const row = (tab, label, sub) => `<button class="item prow" data-act="tab" data-tab="${tab}"><div class="main"><div class="name"><span class="nm">${label}</span></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div><span class="chev" aria-hidden="true">›</span></button>`;
+  return `<div class="section-title">${t("tab.profile")}</div>
+  ${Cloud.user ? `<p class="small muted" style="margin:0 0 12px">${t("account.signedInAs", { email: Cloud.user.email })}</p>` : ""}
+  <div class="list">${row("foods", t("tab.foods"), t("profile.foodsCount", { n }))}${row("settings", t("tab.settings"), t("profile.settingsSub"))}</div>`;
 }
 
 export function viewFoods() {
@@ -260,11 +277,12 @@ export function render() {
   const fq = active === "fq" && S.tab === "foods" && S.mode !== "loading" && S.foods.length ? document.getElementById("fq") : null;
   const fbody = fq && fq.value === S.foodsQ ? document.getElementById("fbody") : null; // a cleared search redraws all
   if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); renderTabs(); return; }
-  const head = `<header class="top"><div class="brand">Yummer</div>${S.tab === "diary" && !S.gate ? `<div class="datenav">
+  const sub = !S.gate && (S.tab === "foods" || S.tab === "settings"); // pages inside Profile have a way back
+  const head = `<header class="top">${sub ? `<button class="backlink" data-act="tab" data-tab="profile">‹ ${t("tab.profile")}</button>` : `<div class="brand">Yummer</div>`}${S.tab === "diary" && !S.gate ? `<div class="datenav">
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}${dateSub(S.date) ? ` <small>${esc(dateSub(S.date))}</small>` : ""}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
     <button class="cal" data-act="calToggle" aria-label="${t("day.pick")}" aria-expanded="${!!S.calMonth}"${S.calMonth ? ' aria-controls="calpop"' : ""}>${CAL}</button></div>${S.calMonth ? calendar(S.calMonth) : ""}` : ""}</header>`;
-  const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.gate && S.mode !== "error" ? viewWelcome() : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : viewSettings();
+  const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.gate && S.mode !== "error" ? viewWelcome() : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : S.tab === "settings" ? viewSettings() : viewProfile();
   app.innerHTML = head + body; // the toast lives outside #app (index.html), so inert under a sheet does not reach it
   if (active && (S.tab === "settings" || S.gate)) {
     const el = document.getElementById(active);
@@ -277,8 +295,8 @@ export function renderTabs() {
   let nav = $("nav.tabs");
   if (!nav) { nav = document.createElement("nav"); nav.className = "tabs"; nav.setAttribute("aria-label", t("tab.aria")); document.body.appendChild(nav); }
   nav.hidden = !!S.gate; // the start screen has no tabs
-  nav.innerHTML = `<div class="in">${["diary", "foods", "settings"].map(k => [k, t("tab." + k)]).map(([k, l]) =>
-    `<button data-act="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</div>`;
+  const on = navTab(S.tab), btn = k => `<button class="nb" data-act="tab" data-tab="${k}" aria-label="${t("tab." + k)}" ${on === k ? 'aria-current="page"' : ""}>${NAV_ICON[k]}</button>`;
+  nav.innerHTML = `<div class="in">${btn("diary")}<button class="nb plus" data-act="plus" aria-label="${t("tab.add")}">${NAV_ICON.add}</button>${btn("profile")}</div>`;
 }
 export let toastTimer;
 /** Toast message above the tab bar. action = { label, act } adds a button (e.g. Undo) handled by data-act. */

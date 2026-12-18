@@ -106,6 +106,7 @@ test("mealForHour picks the meal by the time of day", () => {
   assert.equal(mealForHour(7), "breakfast");
   assert.equal(mealForHour(10), "breakfast");
   assert.equal(mealForHour(11), "lunch");
+  assert.equal(mealForHour(12), "lunch"); // 12:57 is lunch time
   assert.equal(mealForHour(15), "lunch");
   assert.equal(mealForHour(16), "dinner");
   assert.equal(mealForHour(23), "dinner");
