@@ -243,7 +243,7 @@ export function viewSettings() {
     <div class="grid2"><button class="btn" data-act="export">${t("backup.export")}</button><button class="btn" data-act="import">${t("backup.import")}</button></div>
     <div class="status" id="bkStatus"></div>
   </div>
-  ${Cloud.user ? viewLeave() : ""}
+  ${Cloud.user && !S.acct.recovery ? viewLeave() : ""}
   <p class="small muted" style="margin-top:18px">${offCredit()}</p>
   <p class="small muted" style="margin-top:4px">Yummer ${esc(APP_VERSION.replace("yummer-", ""))}</p>`;
 }
