@@ -45,7 +45,7 @@ export function viewDiary() {
   const tot = totals(S.entries), g = S.goals, own = ownFoodIds(S.foods);
   let h = "";
   if (S.mode === "error") return `<div class="banner warn">${esc(S.error)}</div>`;
-  if (!S.goalsSet && S.mode !== "loading") h += `<div class="banner">${t("diary.defaultGoals", { kcal: DEFAULT_GOALS.kcal })} <button class="btn" data-act="tab" data-tab="settings" style="padding:4px 10px;margin-left:4px">${t("diary.setGoals")}</button></div>`;
+  if (!S.goalsSet && S.mode !== "loading") h += `<div class="banner">${t("diary.defaultGoals", { kcal: DEFAULT_GOALS.kcal })} <button class="btn" data-act="tab" data-tab="goals" style="padding:4px 10px;margin-left:4px">${t("diary.setGoals")}</button></div>`;
   h += `<section class="summary">${dial(tot, g)}<div class="macros">
       ${macroBar(t("macro.protein"), "protein", tot, g, "--protein")}${macroBar(t("macro.fat"), "fat", tot, g, "--fat")}${macroBar(t("macro.carbs"), "carbs", tot, g, "--carbs")}</div>
       <div class="kcalline num"><span>${t("diary.eaten", { n: raw(`<b>${Math.round(tot.kcal)}</b>`) })}</span><span>${t("diary.goal", { n: raw(`<b>${g.kcal}</b>`) })}</span></div></section>`;
@@ -75,22 +75,14 @@ export function calendar(ym) {
   </div>`;
 }
 
-/** Profile: the account (email and type), My foods and Settings, then Sign out and Delete account. */
+/** Profile: the account (email and type), then Goals, My foods and Settings. */
 export function viewProfile() {
-  const n = S.foods.filter(isOwnFood).length, u = Cloud.user, a = S.acct;
+  const n = S.foods.filter(isOwnFood).length, u = Cloud.user, g = S.goals;
   const row = (tab, label, sub) => `<button class="item prow" data-act="tab" data-tab="${tab}"><div class="main"><div class="name"><span class="nm">${label}</span></div>${sub ? `<div class="sub">${sub}</div>` : ""}</div><span class="chev" aria-hidden="true">›</span></button>`;
   const info = (label, value) => `<div class="item kv"><div class="main"><div class="sub">${label}</div><div class="name">${value}</div></div></div>`;
   let h = `<div class="section-title">${t("tab.profile")}</div>`;
   if (u) h += `<div class="list" style="margin-bottom:14px">${info(t("account.email"), esc(u.email))}${info(t("profile.plan"), t("profile.plan." + (u.plan === "premium" ? "premium" : "free")))}</div>`;
-  h += `<div class="list">${row("foods", t("tab.foods"), t("profile.foodsCount", { n }))}${row("settings", t("tab.settings"), t("profile.settingsSub"))}</div>`;
-  if (!u) return h;
-  return h + `<div class="card stack" style="margin-top:22px">
-    <p class="small muted" style="margin:0">${t("account.signOutHint")}</p>
-    <button class="btn" data-act="${a.confirmOut ? "signOut" : "askSignOut"}">${a.confirmOut ? t("account.confirmSignOut") : t("account.signOut")}</button>
-    ${a.confirmDel ? `<p class="small" style="margin:0">${t("profile.deleteWarn")}</p>` : ""}
-    <button class="btn danger" data-act="${a.confirmDel ? "deleteAccount" : "askDeleteAccount"}">${a.confirmDel ? t("profile.confirmDelete") : t("profile.delete")}</button>
-    ${a.confirmDel ? `<button class="btn" data-act="cancelDeleteAccount">${t("account.cancel")}</button>` : ""}
-    <div class="status" id="acctStatus"></div></div>`;
+  return h + `<div class="list">${row("goals", t("goals.title"), t("profile.goalsSub", { kcal: +g.kcal || 0, protein: +g.protein || 0, fat: +g.fat || 0, carbs: +g.carbs || 0 }))}${row("foods", t("tab.foods"), t("profile.foodsCount", { n }))}${row("settings", t("tab.settings"), t("profile.settingsSub"))}</div>`;
 }
 
 export function viewFoods() {
@@ -187,7 +179,12 @@ export function viewAccount(onStart = false) {
       <p class="small muted" style="margin:0">${t("account.syncIntro")}</p>
       <div class="status" id="syncStatus">${esc(syncLine())}</div>
       <button class="btn" data-act="syncNow">${t("sync.now")}</button>
-      <p class="small muted" style="margin:0">${t("profile.signOutWhere")}</p></div>`;
+      <p class="small muted" style="margin:0">${t("account.signOutHint")}</p>
+      <button class="btn" data-act="${a.confirmOut ? "signOut" : "askSignOut"}">${a.confirmOut ? t("account.confirmSignOut") : t("account.signOut")}</button>
+      ${a.confirmDel ? `<p class="small" style="margin:0">${t("profile.deleteWarn")}</p>` : ""}
+      <button class="btn danger" data-act="${a.confirmDel ? "deleteAccount" : "askDeleteAccount"}">${a.confirmDel ? t("profile.confirmDelete") : t("profile.delete")}</button>
+      ${a.confirmDel ? `<button class="btn" data-act="cancelDeleteAccount">${t("account.cancel")}</button>` : ""}
+      <div class="status" id="acctStatus"></div></div>`;
   }
   const up = a.mode === "signup";
   const expired = Cloud.expired && !a.notice ? `<p class="small" style="margin:0">${t("account.expired", { email: Cloud.expired.email })}</p>` : "";
@@ -227,7 +224,7 @@ export function viewWelcome() {
 
 export function viewSettings() {
   const masked = AI.key ? AI.key.slice(0, 4) + "…" + AI.key.slice(-4) : "";
-  return viewAccount() + `<div style="margin-top:22px">${viewGoals()}</div>` + viewLanguage() + `
+  return viewAccount() + viewLanguage() + `
   <div class="section-title" style="margin-top:22px">${t("ai.title")}</div>
   <form class="card stack" id="keyForm">
     <p class="small muted" style="margin:0">${t("ai.intro")}</p>
@@ -284,14 +281,14 @@ export function render() {
   const fq = active === "fq" && S.tab === "foods" && S.mode !== "loading" && S.foods.length ? document.getElementById("fq") : null;
   const fbody = fq && fq.value === S.foodsQ ? document.getElementById("fbody") : null; // a cleared search redraws all
   if (fbody) { fbody.innerHTML = foodsBody(); measureFoodsHead(); renderTabs(); return; }
-  const sub = !S.gate && (S.tab === "foods" || S.tab === "settings"); // pages inside Profile have a way back
+  const sub = !S.gate && (S.tab === "foods" || S.tab === "settings" || S.tab === "goals"); // pages inside Profile have a way back
   const head = `<header class="top">${sub ? `<button class="backlink" data-act="tab" data-tab="profile">‹ ${t("tab.profile")}</button>` : `<div class="brand">Yummer</div>`}${S.tab === "diary" && !S.gate ? `<div class="datenav">
     <button data-act="day" data-d="-1" aria-label="${t("day.prev")}">‹</button><div class="label">${esc(dateLabel(S.date))}${dateSub(S.date) ? ` <small>${esc(dateSub(S.date))}</small>` : ""}</div>
     <button data-act="day" data-d="1" aria-label="${t("day.next")}">›</button>
     <button class="cal" data-act="calToggle" aria-label="${t("day.pick")}" aria-expanded="${!!S.calMonth}"${S.calMonth ? ' aria-controls="calpop"' : ""}>${CAL}</button></div>${S.calMonth ? calendar(S.calMonth) : ""}` : ""}</header>`;
-  const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.gate && S.mode !== "error" ? viewWelcome() : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : S.tab === "settings" ? viewSettings() : viewProfile();
+  const body = S.mode === "loading" ? `<p class="muted">${t("app.loading")}</p>` : S.gate && S.mode !== "error" ? viewWelcome() : S.tab === "diary" ? viewDiary() : S.tab === "foods" ? viewFoods() : S.tab === "settings" ? viewSettings() : S.tab === "goals" ? viewGoals() : viewProfile();
   app.innerHTML = head + body; // the toast lives outside #app (index.html), so inert under a sheet does not reach it
-  if (active && (S.tab === "settings" || S.gate)) {
+  if (active && (S.tab === "settings" || S.tab === "goals" || S.gate)) {
     const el = document.getElementById(active);
     if (el) el.focus();
   }
