@@ -1,15 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { accountExists, Cloud, planOf, registeredBefore, cloudErrorText, errorCode, parseAuthHash, refused, sessionFrom, SUPABASE_URL } from "../js/services/cloud.js";
+import { accountExists, challengeFor, Cloud, parseAuthQuery, planOf, registeredBefore, cloudErrorText, errorCode, parseAuthHash, refused, sessionFrom, SUPABASE_URL } from "../js/services/cloud.js";
 import { maxRev, OVERLAP, planPush, pullFrom, rowFor } from "../js/services/sync.js";
 
 const UID = "11111111-2222-3333-4444-555555555555";
 const reply = (status, body) => ({ ok: status < 400, status, text: async () => (body === undefined ? "" : JSON.stringify(body)) });
 function fakeCloud(handler) {
   const calls = [];
-  let saved = null;
+  let saved = null, pkce = null;
   Object.assign(Cloud, { session: null, expired: null, refreshing: null, onChange() {},
-    storage: { load: async () => saved, save: async s => { saved = s; }, clear: async () => { saved = null; } },
+    storage: { load: async () => saved, save: async s => { saved = s; }, clear: async () => { saved = null; },
+      loadPkce: async () => pkce, savePkce: async v => { pkce = v; }, clearPkce: async () => { pkce = null; } },
     fetch: async (url, opts) => { calls.push({ url, ...opts }); return handler(url, opts, calls.length); } });
   return calls;
 }
@@ -194,4 +195,35 @@ test("a delete whose reply was lost is asked once more", async () => {
   await Cloud.deleteAccount();
   assert.equal(calls.length, 2);
   assert.equal(Cloud.user, null);
+});
+test("PKCE challenge matches the RFC 7636 example", async () => {
+  assert.equal(await challengeFor("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+});
+test("the return from Google is read from the query", () => {
+  assert.deepEqual(parseAuthQuery("?code=0b8f3c2a-1111-2222"), { code: "0b8f3c2a-1111-2222" });
+  assert.equal(parseAuthQuery("?error=access_denied&error_description=User+cancelled").description, "User cancelled");
+  assert.equal(parseAuthQuery("?error=access_denied&error_code=oauth_cancelled").cancelled, true);
+  assert.equal(parseAuthQuery("?code=<script>"), null);
+  assert.equal(parseAuthQuery(""), null);
+});
+test("Sign in with Google: the code is exchanged with this phone's verifier, once", async () => {
+  const calls = fakeCloud(() => reply(200, tokenReply("g1")));
+  const url = new URL(await Cloud.oauthURL("google", "https://olezha00.github.io/Yummer/"));
+  assert.equal(url.pathname, "/auth/v1/authorize");
+  assert.equal(url.searchParams.get("provider"), "google");
+  assert.equal(url.searchParams.get("code_challenge_method"), "s256");
+  const pk = await Cloud.storage.loadPkce();
+  assert.equal(url.searchParams.get("code_challenge"), await challengeFor(pk.verifier));
+  const u = await Cloud.exchangeCode("testcode");
+  assert.equal(u.id, UID);
+  assert.equal(calls[0].url, SUPABASE_URL + "/auth/v1/token?grant_type=pkce");
+  assert.deepEqual(JSON.parse(calls[0].body), { auth_code: "testcode", code_verifier: pk.verifier });
+  await assert.rejects(Cloud.exchangeCode("testcode"), e => e.code === "oauth_not_started"); // one use only
+  assert.equal(calls.length, 1);
+});
+test("a code that this phone did not ask for is never exchanged", async () => {
+  const calls = fakeCloud(() => reply(200, tokenReply("x")));
+  await assert.rejects(Cloud.exchangeCode("someone-elses-code"), e => e.code === "oauth_not_started");
+  assert.equal(calls.length, 0);
+  assert.equal(Cloud.session, null);
 });

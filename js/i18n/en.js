@@ -322,4 +322,10 @@ export const en = {
   "account.err.emailQuota": "The email service cannot send right now: the hourly email limit is used up. Try again later.",
   "account.err.existsUnconfirmed": "An account with this email is already registered but not confirmed. We sent the email again: open its link, then sign in.",
   "account.sending": "Sending the email…",
+  "account.or": "or",
+  "account.google": "Sign in with Google",
+  "account.googleUp": "Sign up with Google",
+  "account.err.google": "Sign-in with Google did not work. Try again.",
+  "account.googleCancelled": "Sign-in with Google was cancelled.",
+  "account.err.oauthStale": "The Google sign-in has expired or was not started on this device. Tap Sign in with Google again.",
 };

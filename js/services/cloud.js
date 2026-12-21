@@ -54,6 +54,7 @@ export function cloudErrorText(e) {
   if (c === "no_tables") return tText("sync.err.noTables");
   if (c === "no_function") return tText("profile.err.noDelete");
   if (c === "forbidden") return tText("sync.err.forbidden");
+  if (c === "oauth_not_started") return tText("account.err.oauthStale");
   if (c === "session_expired") return tText("account.err.expired");
   return tText("account.err.other", { msg: String(e?.message || c).slice(0, 160) });
 }
@@ -74,6 +75,27 @@ export function parseAuthHash(hash) {
 
 /** The account type: "premium" only when the server set app_metadata.plan (people cannot change app_metadata themselves). */
 export const planOf = user => user?.app_metadata?.plan === "premium" ? "premium" : "free";
+
+/**
+ * Reads what Supabase puts after "?" when it sends the person back from Google: code (to exchange for a session,
+ * PKCE flow) or error and error_description. Returns null otherwise.
+ */
+export function parseAuthQuery(search) {
+  const p = new URLSearchParams(String(search || "").replace(/^\?/, ""));
+  if (p.has("error") || p.has("error_description"))
+    return { error: (p.get("error_code") || p.get("error") || "error").slice(0, 60), description: (p.get("error_description") || "").slice(0, 200),
+      cancelled: p.get("error") === "access_denied" };
+  const code = p.get("code");
+  return code && /^[\w-]{8,200}$/.test(code) ? { code } : null;
+}
+
+/* PKCE (RFC 7636): the phone keeps a random secret (verifier) and sends only its SHA-256 (challenge) to Google's
+   sign-in. The code that comes back works only together with the verifier, so a code from someone else's link
+   can never sign this phone into their account. */
+const b64url = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export function newVerifier() { const a = new Uint8Array(32); crypto.getRandomValues(a); return b64url(a); }
+export async function challengeFor(verifier) { return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)))); }
+const PKCE_TTL = 15 * 60000; // a sign-in with Google must come back within 15 minutes
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Keeps only the fields the app needs from an Auth token reply. null when it is not a usable session. */
@@ -102,7 +124,8 @@ export const Cloud = {
   expired: null,
   // Replaceable in tests.
   fetch: (...a) => fetch(...a),
-  storage: { load: () => IDB.get("kv", "auth"), save: s => IDB.put("kv", s, "auth"), clear: () => IDB.del("kv", "auth") },
+  storage: { load: () => IDB.get("kv", "auth"), save: s => IDB.put("kv", s, "auth"), clear: () => IDB.del("kv", "auth"),
+    loadPkce: () => IDB.get("kv", "pkce"), savePkce: v => IDB.put("kv", v, "pkce"), clearPkce: () => IDB.del("kv", "pkce") },
   onChange() {},
 
   get user() { return this.session ? this.session.user : null; },
@@ -133,6 +156,24 @@ export const Cloud = {
     let j = null; try { j = text ? JSON.parse(text) : null; } catch {}
     if (!r.ok) throw cloudError(errorCode(r.status, j), (j && (j.msg || j.message || j.error_description)) || "HTTP " + r.status, r.status);
     return j;
+  },
+
+  /** The address that starts "Sign in with Google" (Supabase sends the person on to Google, then back to redirectTo). */
+  async oauthURL(provider, redirectTo) {
+    const verifier = newVerifier();
+    await this.storage.savePkce({ verifier, at: Date.now() });
+    const q = new URLSearchParams({ provider, redirect_to: redirectTo, code_challenge: await challengeFor(verifier), code_challenge_method: "s256" });
+    return SUPABASE_URL + "/auth/v1/authorize?" + q;
+  },
+  /** Turns the code from Google's return into a session. Only a sign-in started on this phone (its verifier) counts. */
+  async exchangeCode(code) {
+    const p = await this.storage.loadPkce();
+    await this.storage.clearPkce(); // one use only
+    if (!p || typeof p.verifier !== "string" || !(Date.now() - p.at < PKCE_TTL)) throw cloudError("oauth_not_started");
+    const s = sessionFrom(await this.call("/auth/v1/token?grant_type=pkce", { method: "POST", body: { auth_code: code, code_verifier: p.verifier } }));
+    if (!s) throw cloudError("bad_reply");
+    await this.setSession(s);
+    return s.user;
   },
 
   /** Creates an account. With "Confirm email" on, Supabase sends a letter and returns no session yet. */

@@ -55,5 +55,6 @@ tests/                unit tests for the pure helpers (node --test)
 1. Supabase → SQL Editor → New query: paste `supabase/schema.sql` and press Run.
 2. Authentication → Sign In / Providers → Email: enabled, "Confirm email" on.
 3. Authentication → URL Configuration: Site URL `https://olezha00.github.io/yummer/`, and the same address under Redirect URLs.
+4. Sign in with Google (optional): Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application), Authorized redirect URI `https://bbenccylornhutyifdzp.supabase.co/auth/v1/callback`; paste its Client ID and Client Secret in Supabase → Authentication → Sign In / Providers → Google. The app uses the PKCE flow: a code that comes back works only with the verifier this phone kept.
 - API keys stay on the device and are sent only to the AI service you choose.
 - Product data comes from [Open Food Facts](https://world.openfoodfacts.org) under the ODbL licence.

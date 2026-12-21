@@ -322,4 +322,10 @@ export const de = {
   "account.err.emailQuota": "Der E-Mail-Dienst kann gerade nicht senden: das stündliche E-Mail-Limit ist erreicht. Versuch es später erneut.",
   "account.err.existsUnconfirmed": "Mit dieser E-Mail ist schon ein Konto registriert, aber nicht bestätigt. Wir haben die E-Mail erneut gesendet: öffne den Link und melde dich an.",
   "account.sending": "E-Mail wird gesendet…",
+  "account.or": "oder",
+  "account.google": "Mit Google anmelden",
+  "account.googleUp": "Mit Google registrieren",
+  "account.err.google": "Die Anmeldung mit Google hat nicht geklappt. Versuch es erneut.",
+  "account.googleCancelled": "Die Anmeldung mit Google wurde abgebrochen.",
+  "account.err.oauthStale": "Die Google-Anmeldung ist abgelaufen oder wurde nicht auf diesem Gerät gestartet. Tippe erneut auf Mit Google anmelden.",
 };
