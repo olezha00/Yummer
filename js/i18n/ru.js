@@ -325,6 +325,7 @@ export const ru = {
   "account.sending": "Отправляем письмо…",
   "account.or": "или",
   "account.google": "Войти через Google",
+  "account.googleUp": "Зарегистрироваться через Google",
   "account.err.google": "Вход через Google не удался. Попробуйте ещё раз.",
   "account.googleCancelled": "Вход через Google отменён.",
   "account.err.oauthStale": "Вход через Google устарел или был начат не на этом устройстве. Нажмите «Войти через Google» ещё раз.",

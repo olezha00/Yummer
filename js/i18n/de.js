@@ -324,6 +324,7 @@ export const de = {
   "account.sending": "E-Mail wird gesendet…",
   "account.or": "oder",
   "account.google": "Mit Google anmelden",
+  "account.googleUp": "Mit Google registrieren",
   "account.err.google": "Die Anmeldung mit Google hat nicht geklappt. Versuch es erneut.",
   "account.googleCancelled": "Die Anmeldung mit Google wurde abgebrochen.",
   "account.err.oauthStale": "Die Google-Anmeldung ist abgelaufen oder wurde nicht auf diesem Gerät gestartet. Tippe erneut auf Mit Google anmelden.",

@@ -324,6 +324,7 @@ export const en = {
   "account.sending": "Sending the email…",
   "account.or": "or",
   "account.google": "Sign in with Google",
+  "account.googleUp": "Sign up with Google",
   "account.err.google": "Sign-in with Google did not work. Try again.",
   "account.googleCancelled": "Sign-in with Google was cancelled.",
   "account.err.oauthStale": "The Google sign-in has expired or was not started on this device. Tap Sign in with Google again.",

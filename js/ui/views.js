@@ -207,7 +207,7 @@ export function viewAccount(onStart = false) {
     ${up ? "" : `<button class="btn" type="button" data-act="acctForgot">${t("account.forgot")}</button>`}
     ${a.unconfirmed ? `<button class="btn" type="button" data-act="acctResend">${t("account.resend")}</button>` : ""}
     <div class="or small muted">${t("account.or")}</div>
-    <button class="btn google" type="button" data-act="acctGoogle">${GOOGLE}${t("account.google")}</button>
+    <button class="btn google" type="button" data-act="acctGoogle">${GOOGLE}${up ? t("account.googleUp") : t("account.google")}</button>
     <div class="status" id="acctStatus"></div>
   </form>`;
 }
