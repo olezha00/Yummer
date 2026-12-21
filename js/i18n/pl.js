@@ -322,4 +322,9 @@ export const pl = {
   "account.err.emailQuota": "Serwis pocztowy nie może teraz wysłać wiadomości: wyczerpano godzinny limit e-maili. Spróbuj później.",
   "account.err.existsUnconfirmed": "Konto z tym adresem jest już zarejestrowane, ale niepotwierdzone. Wysłaliśmy e-mail ponownie: otwórz link i zaloguj się.",
   "account.sending": "Wysyłamy e-mail…",
+  "account.or": "lub",
+  "account.google": "Zaloguj się przez Google",
+  "account.err.google": "Logowanie przez Google nie udało się. Spróbuj ponownie.",
+  "account.googleCancelled": "Logowanie przez Google zostało anulowane.",
+  "account.err.oauthStale": "Logowanie przez Google wygasło lub nie zaczęło się na tym urządzeniu. Dotknij Zaloguj się przez Google ponownie.",
 };

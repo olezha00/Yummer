@@ -221,6 +221,17 @@ function acctStatus(text, err) { const st = $("#acctStatus"); if (st) { st.class
 const leaveStatus = (text, err) => { const st = $("#leaveStatus"); if (st) { st.className = "status" + (err ? " err" : ""); st.textContent = text; } };
 const busyBtn = (form, on) => { const b = form?.querySelector("[type=submit]"); if (b) b.disabled = on; };
 
+/** After any sign-in: tie this phone to the account (or sign out again if that is refused), open the diary, sync. */
+async function afterSignIn() {
+  try { await link(Cloud.user); }
+  catch (e) { await Cloud.signOut(); throw e; }
+  S.acct.unconfirmed = false; S.acct.confirmOut = false;
+  if (S.gate) { S.gate = false; S.tab = "diary"; } // signed in from the start screen: on to the diary
+  render();
+  toast(tText("account.welcome"));
+  syncNow();
+}
+
 async function submitAccount(form) {
   const email = ($("#a-email").value || "").trim().toLowerCase(), pass = $("#a-pass").value || "";
   S.acct.email = email; S.acct.notice = null;
@@ -233,13 +244,7 @@ async function submitAccount(form) {
       const r = await Cloud.signUp(email, pass, appURL());
       if (r.confirm) { S.acct.sent = email; render(); return; }
     } else await Cloud.signIn(email, pass);
-    try { await link(Cloud.user); }
-    catch (e) { await Cloud.signOut(); throw e; }
-    S.acct.unconfirmed = false; S.acct.confirmOut = false;
-    if (S.gate) { S.gate = false; S.tab = "diary"; } // signed in from the start screen: on to the diary
-    render();
-    toast(tText("account.welcome"));
-    syncNow();
+    await afterSignIn();
   } catch (e) {
     busyBtn(form, false);
     if (e?.code === "email_not_confirmed" && !S.acct.unconfirmed) { S.acct.unconfirmed = true; render(); }
@@ -266,6 +271,18 @@ async function submitNewPassword(form) {
  * just says the email is confirmed; a password reset lets the person choose a new password with it.
  */
 export async function handleAuthLink(info) {
+  if (info.oauth) {
+    if (info.error) {
+      // The verifier is left as it is: anyone can write ?error= into a link, so it must not change any state.
+      // It is single-use and ends by itself after 15 minutes.
+      // Only our own text: the error description in the address could have been written by anyone.
+      S.acct.notice = { err: true, text: tText(info.cancelled ? "account.googleCancelled" : "account.err.google") }; render(); return;
+    }
+    S.acct.notice = { text: tText("account.signingIn") }; render();
+    try { await Cloud.exchangeCode(info.code); S.acct.notice = null; await afterSignIn(); }
+    catch (e) { S.acct.notice = { err: true, text: e?.code === "other_account" ? tText("account.err.otherAccount", { email: e.message }) : cloudErrorText(e) }; render(); }
+    return;
+  }
   S.tab = "settings";
   if (info.error) { S.acct.notice = { err: true, text: tText(/expired/i.test(info.error) ? "account.linkExpired" : "account.linkFailed", { msg: info.description }) }; render(); return; }
   if (info.type === "recovery") {
@@ -449,6 +466,13 @@ export function bindEvents() {
         finally { b.disabled = false; }
         break;
       }
+      case "acctGoogle": {
+        if (b.disabled) break;
+        b.disabled = true;
+        try { location.assign(await Cloud.oauthURL("google", appURL())); } // leaves the app for Google's sign-in, comes back with ?code=
+        catch (e) { b.disabled = false; acctStatus(cloudErrorText(e), true); }
+        break;
+      }
       case "acctForgot": {
         const email = ($("#a-email")?.value || "").trim().toLowerCase(); S.acct.email = email;
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return acctStatus(tText("account.err.forgotEmail"), true);
@@ -594,6 +618,8 @@ export function bindEvents() {
     catch (e) { const st = $("#bkStatus"); if (st) { st.className = "status err"; st.textContent = e.message || tText("backup.readFailed"); } }
   });
   window.addEventListener("online", () => { if (Cloud.user) syncNow(); });
+  // Back from Google's page without signing in: Safari restores the page from its cache, with the button still disabled.
+  window.addEventListener("pageshow", ev => { if (ev.persisted) for (const el of document.querySelectorAll('[data-act="acctGoogle"]')) el.disabled = false; });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && Cloud.user) syncNow(); });
   window.addEventListener("online", () => { if (ui.sheet && ui.sheet.step === "search") { scheduleOffSearch(); renderSheet(); } });
   window.addEventListener("offline", () => { if (ui.sheet && ui.sheet.step === "search") renderSheet(); });

@@ -1,5 +1,5 @@
 // Yummer service worker: app shell works offline; API calls always go to the network.
-const VERSION = "yummer-v39"; // must equal APP_VERSION in js/services/updates.js
+const VERSION = "yummer-v40"; // must equal APP_VERSION in js/services/updates.js
 const SHELL = ["./", "index.html", "manifest.webmanifest", "css/fonts.css", "css/styles.css",
   "js/actions.js",
   "js/data/foods.js",
@@ -48,7 +48,8 @@ self.addEventListener("fetch", e => {
   // Only page navigations fall back to index.html, so a missing script fails as itself instead of returning HTML.
   e.respondWith(
     fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" }).then(res => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
+      // Pages with a query (the return from Google carries a one-time ?code=) are not cached.
+      if (res.ok && !url.search) { const copy = res.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); }
       // Safari refuses a redirected response for a page navigation (e.g. /Yummer → /Yummer/). Send the browser
       // a real redirect, so the address bar, and every relative path in the page, use the final URL.
       if (res.redirected && e.request.mode === "navigate") return Response.redirect(res.url, 302);

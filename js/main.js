@@ -3,7 +3,7 @@ import { setLang, tText } from "./i18n.js";
 import { DEFAULT_GOALS, FOOD_SORTS } from "./data/foods.js";
 import { hooks, IDB, sanitizeGoals, watchDay } from "./data/store.js";
 import { AI } from "./services/ai.js";
-import { Cloud, parseAuthHash } from "./services/cloud.js";
+import { Cloud, parseAuthHash, parseAuthQuery } from "./services/cloud.js";
 import { Sync, syncNow, syncSoon } from "./services/sync.js";
 import { watchForUpdates } from "./services/updates.js";
 import { onChange, S, ui } from "./state.js";
@@ -50,8 +50,9 @@ if (window.top !== window.self) {
   document.body.hidden = true;
 } else {
   // A link from a Supabase letter carries tokens after "#": read them once and take them out of the address at once.
-  const authLink = parseAuthHash(location.hash);
-  if (authLink) history.replaceState(null, "", location.pathname + location.search);
+  // Coming back from Google: ?code=… (or ?error=…). Both are taken out of the address straight away too.
+  const authLink = parseAuthHash(location.hash) || (() => { const q = parseAuthQuery(location.search); return q && { ...q, oauth: true }; })();
+  if (authLink) history.replaceState(null, "", location.pathname);
   setLang("auto"); applyStaticText();
   onChange(render);
   bindEvents();

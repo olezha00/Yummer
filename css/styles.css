@@ -241,3 +241,6 @@ html.sheet-open header.top { position: relative; top: var(--lock-y, 0px); }
 @media (prefers-reduced-motion: reduce) { .fhead { transition: none; } }
 /* A sheet fixes the body at -lock-y, which ends sticky: hold the head where it was stuck (as header.top above). */
 html.sheet-open .fhead { position: relative; top: max(0px, calc(var(--lock-y, 0px) - var(--fhead-start, 0px) - env(safe-area-inset-top, 0px))); }
+.or { text-align: center; margin: 2px 0; }
+.btn.google { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); }
+.btn.google svg { width: 18px; height: 18px; flex: none; }
